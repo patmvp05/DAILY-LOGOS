@@ -1,70 +1,26 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
+import { addDays, format, subDays } from 'date-fns';
 
-import { format, subDays, addDays } from 'date-fns';
-
-type DevotionalKind = 'internal' | 'external';
-
-interface InternalDevotionalMeta {
-  kind: 'internal';
-  slug: string;
-  author: string;
-}
-
-interface ExternalDevotionalMeta {
-  kind: 'external';
-}
-
-type DevotionalMeta = InternalDevotionalMeta | ExternalDevotionalMeta;
-
-// Maps a devotional `id` → how it's read. INTERNAL = native in-app reader
-// backed by same-origin static JSON (public/devotionals/{slug}/{MM-DD}.json).
-// EXTERNAL (the default for any id not listed) = opens the source site in the
-// browser at the day's reading.
-//
-const CATALOG: Record<string, DevotionalMeta> = {
-  spurgeon: { kind: 'internal', slug: 'morning-evening', author: 'Charles H. Spurgeon' },
-  utmost: { kind: 'internal', slug: 'my-utmost', author: 'Oswald Chambers' },
-  streams: { kind: 'internal', slug: 'streams-in-the-desert', author: 'L.B. Cowman' },
-  insight: { kind: 'internal', slug: 'insight-for-living', author: 'Charles R. Swindoll' },
+// Devotionals are routed by id (firestore.rules allow only name/description/url
+// on the stored doc). Listed here = read in the app from
+// public/devotionals/{slug}/{MM-DD}.json; anything else opens its website.
+const IN_APP: Record<string, { slug: string; author: string } | undefined> = {
+  spurgeon: { slug: 'morning-evening', author: 'Charles H. Spurgeon' },
+  utmost: { slug: 'my-utmost', author: 'Oswald Chambers' },
+  streams: { slug: 'streams-in-the-desert', author: 'L.B. Cowman' },
+  insight: { slug: 'insight-for-living', author: 'Charles R. Swindoll' },
 };
 
-export function resolveDevotionalKind(id: string): DevotionalKind {
-  return CATALOG[id]?.kind ?? 'external';
-}
+export const resolveDevotionalKind = (id: string): 'internal' | 'external' => (IN_APP[id] ? 'internal' : 'external');
+export const getDevotionalSlug = (id: string): string | null => IN_APP[id]?.slug ?? null;
+export const getDevotionalAuthor = (id: string): string | null => IN_APP[id]?.author ?? null;
+export const INTERNAL_DEVOTIONAL_SLUGS = Object.values(IN_APP).flatMap((m) => (m ? [m.slug] : []));
 
-export function getDevotionalSlug(id: string): string | null {
-  const meta = CATALOG[id];
-  return meta?.kind === 'internal' ? meta.slug : null;
-}
+export const getLocalMonthDay = (d: Date = new Date()) => format(d, 'MM-dd');
+export const getAdjacentMonthDays = (d: Date = new Date()) => [subDays(d, 1), d, addDays(d, 1)].map((x) => getLocalMonthDay(x));
+export const getRecentMonthDays = (count: number, d: Date = new Date()) =>
+  Array.from({ length: count }, (_, i) => getLocalMonthDay(subDays(d, i)));
 
-export function getDevotionalAuthor(id: string): string | null {
-  const meta = CATALOG[id];
-  return meta?.kind === 'internal' ? meta.author : null;
-}
-
-export const INTERNAL_DEVOTIONAL_SLUGS = Object.values(CATALOG)
-  .filter((m): m is InternalDevotionalMeta => m.kind === 'internal')
-  .map(m => m.slug);
-
-export function getLocalMonthDay(d: Date = new Date()): string {
-  return format(d, 'MM-dd');
-}
-
-export function getAdjacentMonthDays(d: Date = new Date()): string[] {
-  return [
-    getLocalMonthDay(subDays(d, 1)),
-    getLocalMonthDay(d),
-    getLocalMonthDay(addDays(d, 1)),
-  ];
-}
-
-export function getRecentMonthDays(count: number, d: Date = new Date()): string[] {
-  return Array.from({ length: count }, (_, i) => getLocalMonthDay(subDays(d, i)));
-}
-
+/** {{date}} → yyyy-MM-dd, plus {{YYYY}} {{MM}} {{DD}}, in local time. */
 export function interpolateDevotionalUrl(url: string, d: Date = new Date()): string {
   return url
     .replace(/\{\{date\}\}/g, format(d, 'yyyy-MM-dd'))

@@ -1,122 +1,95 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
+import { useSyncExternalStore } from 'react';
 
-// Sync status tracking for the navbar badge, deliberately free of any Firebase
-// import. Keeping it standalone breaks the sync.ts <-> diagnostics.ts import
-// cycle (diagnostics reports the last error; sync logs through diagnostics) and
-// lets the status rules be unit tested without initialising Firebase.
+// The navbar's sync badge. Free of Firebase imports so it can be tested alone.
 
-export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error' | 'offline';
-type Listener = (status: SyncStatus) => void;
+export type SyncStatus =
+  | { kind: 'idle' }
+  | { kind: 'offline' }
+  | { kind: 'syncing' }
+  | { kind: 'synced'; at: Date }
+  | { kind: 'error'; message: string };
 
-export interface SyncFailure {
-  operation: string;
-  code: string;
-  message: string;
-  at: string; // ISO
+/** Failures that will not fix themselves: they stay red until a write succeeds. */
+const TERMINAL = new Set(['permission-denied', 'unauthenticated', 'invalid-argument', 'not-found', 'failed-precondition']);
+const HINTS: Record<string, string> = {
+  'permission-denied': ' — the security rules rejected this write.',
+  unavailable: ' — could not reach Firestore. This usually clears when the connection returns.',
+  unauthenticated: ' — signed out. Sign in again to resume syncing.',
+};
+
+let pending = 0;
+let slow = false;
+let syncedAt: Date | null = null;
+let error: { code: string; message: string } | null = null;
+let status: SyncStatus = { kind: 'idle' };
+const listeners = new Set<() => void>();
+
+function derive(): SyncStatus {
+  if (!navigator.onLine) return { kind: 'offline' };
+  if (error) return { kind: 'error', message: error.message };
+  if (pending > 0 && slow) return { kind: 'syncing' };
+  return syncedAt ? { kind: 'synced', at: syncedAt } : { kind: 'idle' };
 }
 
-/**
- * Firestore error codes meaning "this will not succeed on its own". These
- * represent data that genuinely did not save, so the badge must keep showing
- * them. Everything else (a dropped connection, a timeout) is transient and
- * should stop showing once traffic is flowing again.
- */
-export const TERMINAL_CODES = new Set([
-  'permission-denied',
-  'unauthenticated',
-  'invalid-argument',
-  'not-found',
-  'failed-precondition',
-]);
+function emit() {
+  status = derive();
+  listeners.forEach((l) => { l(); });
+}
 
-let inflight = 0;
-let lastSyncError: SyncFailure | null = null;
-// Whether the current red badge reflects a real, unrecoverable failure.
-// A transient failure must NOT latch: the badge used to stay red for the whole
-// session after a single blip, because only a later successful WRITE cleared
-// it — so someone who was just reading saw a permanent error for a problem that
-// had already resolved.
-let errorIsTerminal = false;
+function fail(operation: string, e: unknown) {
+  const code = (e as { code?: string } | null)?.code ?? 'unknown';
+  error = { code, message: `${operation} failed (${code})${HINTS[code] ?? ''}` };
+  console.error(`[Sync] ${operation} failed:`, e);
+}
 
-const listeners = new Set<Listener>();
+/** Wrap a write: "Syncing…" appears only if it takes over a second. */
+export async function track(operation: string, write: Promise<unknown>): Promise<void> {
+  pending++;
+  const timer = setTimeout(() => { slow = true; emit(); }, 1000);
+  try {
+    await write;
+    error = null;
+    syncedAt = new Date();
+  } catch (e) {
+    fail(operation, e);
+  } finally {
+    clearTimeout(timer);
+    pending--;
+    slow &&= pending > 0;
+    emit();
+  }
+}
 
-const isOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+/** A snapshot arrived: the connection works, so a transient error is over. */
+export function noteSnapshot(): void {
+  if (error && !TERMINAL.has(error.code)) error = null;
+  syncedAt ??= new Date();
+  emit();
+}
 
-const emit = (s: SyncStatus) => listeners.forEach((l) => l(s));
+export function noteListenerError(operation: string, e: unknown): void {
+  fail(operation, e);
+  emit();
+}
 
-const notify = () => {
-  if (isOffline()) return emit('offline');
-  emit(inflight > 0 ? 'syncing' : 'synced');
-};
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => { listeners.delete(l); };
+}
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('online', notify);
-  window.addEventListener('offline', notify);
+  window.addEventListener('online', emit);
+  window.addEventListener('offline', emit);
 }
 
-export const syncTracker = {
-  subscribe(l: Listener) {
-    listeners.add(l);
-    notify();
-    return () => { listeners.delete(l); };
-  },
-  begin() { inflight++; notify(); },
-  end(success: boolean, code?: string) {
-    inflight = Math.max(0, inflight - 1);
-    if (success) {
-      errorIsTerminal = false;
-      lastSyncError = null;
-      notify();
-      return;
-    }
-    errorIsTerminal = !!code && TERMINAL_CODES.has(code);
-    emit('error');
-  },
-  /**
-   * Called when a snapshot arrives, which proves the connection is healthy.
-   * Clears a lingering TRANSIENT error; a terminal one stays visible because
-   * it means something really did fail to save.
-   */
-  noteHealthyTraffic() {
-    if (errorIsTerminal) return;
-    if (lastSyncError && !TERMINAL_CODES.has(lastSyncError.code)) lastSyncError = null;
-    if (inflight === 0) notify();
-  },
-  /** Test seam. */
-  _reset() {
-    inflight = 0;
-    lastSyncError = null;
-    errorIsTerminal = false;
-    listeners.clear();
-  },
-};
+export const getSyncStatus = (): SyncStatus => status;
+export const useSyncStatus = (): SyncStatus => useSyncExternalStore(subscribe, getSyncStatus);
 
-export const getLastSyncError = (): SyncFailure | null => lastSyncError;
-
-/** Record a failure from outside the write path (e.g. a snapshot listener). */
-export function recordSyncError(operation: string, e: unknown) {
-  const err = e as { code?: string; message?: string };
-  lastSyncError = {
-    operation,
-    code: err?.code || 'unknown',
-    message: String(err?.message || e).slice(0, 300),
-    at: new Date().toISOString(),
-  };
-}
-
-/** A human-readable one-liner for the badge tooltip / diagnostics report. */
-export function describeSyncError(f: SyncFailure | null): string {
-  if (!f) return '';
-  const hint =
-    f.code === 'permission-denied'
-      ? ' — the security rules rejected this write. If a feature was just added, its rules may not be published yet.'
-      : f.code === 'unavailable'
-        ? ' — could not reach Firestore. This usually clears itself when the connection returns.'
-        : f.code === 'unauthenticated'
-          ? ' — signed out. Sign in again to resume syncing.'
-          : '';
-  return `${f.operation} failed (${f.code})${hint}`;
+/** Test seam. */
+export function _resetSyncStatus(): void {
+  pending = 0;
+  slow = false;
+  syncedAt = null;
+  error = null;
+  status = { kind: 'idle' };
 }

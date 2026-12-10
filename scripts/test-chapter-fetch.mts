@@ -136,7 +136,7 @@ async function run() {
   ok('proverb (NIV) has verses', provNiv.verses.length > 0);
 
   installFetch();
-  const provWeb = await getProverb(11, 'web');
+  await getProverb(11, 'web');
   ok('proverb (WEB) uses bible-api, not static files', calls.some((u) => u.includes('bible-api.com')) && !calls.some((u) => u.includes('/bible/')),
     `calls=${JSON.stringify(calls)}`);
 

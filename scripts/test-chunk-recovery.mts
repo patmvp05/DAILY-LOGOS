@@ -2,17 +2,9 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * Tests recovery from a lazily-imported chunk that a deploy deleted.
- *
- * There was no ErrorBoundary anywhere in the app, and React unmounts the whole
- * tree on an uncaught render error — so a failed `import()` of the Dashboard or
- * AppModals chunk produced a white screen with no way back. Firebase Hosting
- * serves only the newest release, so any tab open across a deploy is holding
- * chunk hashes that no longer exist.
- *
- * The message matching is the part worth testing in both directions: a missed
- * match leaves the white screen, and a FALSE match turns an ordinary bug into a
- * page reload, which hides it.
+ * Tests recovery from a lazily-imported chunk that a deploy deleted (Hosting
+ * serves only the newest release). A missed match leaves a white screen; a
+ * FALSE match turns an ordinary bug into a reload that hides it.
  *
  * Run with: npx tsx scripts/test-chunk-recovery.mts
  */
@@ -109,41 +101,28 @@ const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8'
   store.clear();
 }
 
-// ── The boundary is actually mounted where the risk is
+// ── The boundary is mounted where the risk is
 {
   const eb = read('../src/components/ErrorBoundary.tsx');
-  ok('it is a class (hooks cannot catch render errors)',
-     eb.includes('extends React.Component'));
-  ok('it renders a fallback instead of unmounting',
-     eb.includes('static getDerivedStateFromError'));
+  ok('it is a class (hooks cannot catch render errors)', eb.includes('extends React.Component'));
+  ok('it renders a fallback instead of unmounting', eb.includes('static getDerivedStateFromError'));
   ok('it logs what happened', eb.includes('componentDidCatch') && eb.includes('logDiagnostic('));
-  ok('a stale chunk self-heals rather than showing an apology',
-     /isStaleChunkError\(error\)\) attemptChunkReload\(\)/.test(eb));
-  ok('the fallback offers a way out', eb.includes('Reload'));
+  ok('a stale chunk self-heals', /isStaleChunkError\(error\)\) attemptChunkReload\(\)/.test(eb));
+  ok('the fallback offers a way out', eb.includes('Reload') && eb.includes('clearAutoReloaded()'));
 
   const app = read('../src/App.tsx');
-  ok('the Dashboard lazy boundary is wrapped',
-     /<ErrorBoundary label="Dashboard">[\s\S]*?React\.Suspense/.test(app));
-  ok('the modals lazy boundary is wrapped separately',
-     /<ErrorBoundary label="Modals"[^>]*>[\s\S]*?React\.Suspense/.test(app),
-     'one boundary for both would let a modal chunk take the dashboard down');
-  ok('the modals fallback is a banner, not a half-screen panel',
-     /<ErrorBoundary label="Modals" banner>/.test(app),
-     'that subtree normally draws nothing, so a page-sized error is stranger than the failure');
+  ok('the Dashboard lazy boundary is wrapped', /<ErrorBoundary label="Dashboard">[\s\S]*?React\.Suspense/.test(app));
+  // Separately, and as a banner: that subtree normally draws nothing.
+  ok('the modals have their own boundary, as a banner', /<ErrorBoundary label="Modals" banner>[\s\S]*?React\.Suspense/.test(app));
 
   const main = read('../src/main.tsx');
-  ok('the whole tree has a catch-all boundary',
-     /<ErrorBoundary label="App">/.test(main));
+  ok('the whole tree has a catch-all boundary', /<ErrorBoundary label="App">/.test(main));
   ok('Vite preload failures are caught before React sees them',
      main.includes("'vite:preloadError'") && main.includes('attemptChunkReload()'));
   const mainCode = main.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
-  ok('the preload handler does NOT preventDefault',
-     !/preventDefault/.test(mainCode),
-     'preventDefault makes Vite continue, so the import resolves undefined and the '
-     + 'failure surfaces as an unrelated TypeError that cannot be recognised');
-  ok('the one-shot is re-armed once the app is up',
-     main.includes('armChunkRecoveryReset()'),
-     'a tab open across several deploys should be able to heal more than once');
+  ok('the preload handler does NOT preventDefault', !/preventDefault/.test(mainCode),
+     'Vite would carry on and the import would resolve undefined, an unrecognisable TypeError');
+  ok('the one-shot is re-armed once the app is up', main.includes('armChunkRecoveryReset()'));
 }
 
 console.log('');

@@ -1,63 +1,52 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
- * Combined verses.
- *
- * Some translations print two or more verses as one passage: the NCV has
- * Genesis 8:3-4 and Numbers 7:12-83 (the twelve leaders' identical gifts, listed
- * once), the NLT has Numbers 1:20-21. A chapter file stores such a passage once,
- * as { verse: 3, verseEnd: 4, text }. Everything that shows or counts verse
- * numbers goes through these helpers, so a combined passage reads "3–4" instead
- * of looking like verse 4 is missing.
- */
+// Combined verses: some translations print several verses as one passage (NCV
+// Genesis 8:3-4, Numbers 7:12-83; NLT Numbers 1:20-21), stored once as
+// { verse: 3, verseEnd: 4, text }. Everything that shows or counts verse numbers
+// goes through here, so it reads "3–4" and is never split.
 export interface NumberedVerse {
   verse: number;
   verseEnd?: number;
   text: string;
 }
 
-/** The last verse number an entry covers (its own number for a single verse). */
-export function lastVerseOf(v: NumberedVerse): number {
-  return v.verseEnd && v.verseEnd > v.verse ? v.verseEnd : v.verse;
-}
+export const lastVerseOf = (v: NumberedVerse) => Math.max(v.verse, v.verseEnd ?? v.verse);
 
-/** "3" or, for a combined passage, "3–4" (en dash). */
-export function verseLabel(v: NumberedVerse): string {
+/** "3", or "3–4" for a combined passage; pass "-" for copied text ("Gen 8:3-4"). */
+export function verseLabel(v: NumberedVerse, dash = '–'): string {
   const end = lastVerseOf(v);
-  return end > v.verse ? `${v.verse}–${end}` : String(v.verse);
+  return end > v.verse ? `${v.verse}${dash}${end}` : String(v.verse);
 }
 
-/** Same as verseLabel but with a hyphen, for copied references ("Gen 8:3-4"). */
-export function verseLabelPlain(v: NumberedVerse): string {
-  const end = lastVerseOf(v);
-  return end > v.verse ? `${v.verse}-${end}` : String(v.verse);
+export const lastVerseInChapter = (verses: NumberedVerse[]): number | null => {
+  const last = verses.at(-1);
+  return last ? lastVerseOf(last) : null;
+};
+
+/** One entry of a verse selection, which may run into later chapters. */
+export interface Picked {
+  chapter: number;
+  v: NumberedVerse;
 }
 
-/** Last verse number of a chapter, honouring a combined final passage. */
-export function lastVerseInChapter(verses: NumberedVerse[]): number | null {
-  return verses.length > 0 ? lastVerseOf(verses[verses.length - 1]) : null;
+/** The tapped entry and every entry after it in its chapter. */
+export const entriesFrom = (chapter: number, verses: NumberedVerse[], anchor: number): Picked[] =>
+  verses.filter((v) => v.verse >= anchor).map((v) => ({ chapter, v }));
+
+/** "John 3:16", "John 3:16-18", "John 3:35-4:2". `picked` is never empty. */
+export function rangeReference(book: string, picked: Picked[]): string {
+  const [first] = picked;
+  const last = picked[picked.length - 1];
+  const start = `${book} ${first.chapter}:${first.v.verse}`;
+  const end = lastVerseOf(last.v);
+  if (last.chapter !== first.chapter) return `${start}-${last.chapter}:${end}`;
+  return end === first.v.verse ? start : `${start}-${end}`;
 }
 
-/**
- * The end of the next entry after verse `after`, i.e. how far one "expand"
- * step reaches. Null when there is nothing further in this chapter.
- */
-export function nextEntryEnd(verses: NumberedVerse[], after: number): number | null {
-  const next = verses.find((v) => v.verse > after);
-  return next ? lastVerseOf(next) : null;
-}
-
-/**
- * The end of the entry before the one ending at `end`, i.e. how far one
- * "contract" step goes back. Null when there is no earlier entry.
- */
-export function prevEntryEnd(verses: NumberedVerse[], end: number): number | null {
-  let prev: NumberedVerse | undefined;
-  for (const v of verses) {
-    if (lastVerseOf(v) < end && v.verse < end) prev = v;
-  }
-  return prev ? lastVerseOf(prev) : null;
+/** The clipboard text: reference and version, then one line per entry. */
+export function copyText(book: string, picked: Picked[], versionId: string): string {
+  const lines = [`${rangeReference(book, picked)} (${versionId.toUpperCase()})`];
+  picked.forEach(({ chapter, v }, i) => {
+    if (i > 0 && chapter !== picked[i - 1].chapter) lines.push(`[${book} ${chapter}]`);
+    lines.push(`${verseLabel(v, '-')} ${v.text}`);
+  });
+  return lines.join('\n');
 }

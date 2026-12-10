@@ -1,81 +1,53 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { getProverb, refetchProverb, type ProverbResponse } from '../lib/proverbCache';
 import { resolveBibleVersion } from '../constants';
 import { textCheckKey, useTextCheckedAt } from '../lib/textCheckLog';
 
+/** Today's proverb chapter in the selected version. `proverbContent` is null while loading or after a failure. */
 export function useProverb(dayOfMonth: number, version?: string) {
-  // The loaded chapter is kept together with the request it answers, and only
-  // handed out while it still matches. It used to be replaced on success only,
-  // so when a load failed (the app left open across midnight with no signal, or
-  // a version switch offline) yesterday's chapter stayed on screen under
-  // today's heading, with a green "all verses checked" badge, and "Done
-  // reading" logged today's chapter as read.
   const versionId = resolveBibleVersion(version);
-  const requestKey = `${versionId}_${dayOfMonth}`;
-  const [loaded, setLoaded] = useState<{ key: string; data: ProverbResponse } | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isReloading, setIsReloading] = useState(false);
+  const key = `${versionId}_${dayOfMonth}`;
+  // Kept with the request it answers: a failed load after midnight once left
+  // yesterday's chapter on screen under today's heading, marked as checked.
+  const [result, setResult] = useState<{ key: string; data: ProverbResponse | null } | null>(null);
   const [retry, setRetry] = useState(0);
-
-  const proverbContent = loaded && loaded.key === requestKey ? loaded.data : null;
-  const proverbSnippet = proverbContent?.verses[0]?.text ?? null;
-
-  // Changes whenever this chapter is loaded from storage or the network again,
-  // including by the dashboard's "Download again", which does not go through
-  // this hook. Without it the dashboard turned green while this hook kept
-  // showing the copy that had failed.
+  // Re-read when this chapter is downloaded again elsewhere (the dashboard's "Download again").
   const checkedAt = useTextCheckedAt(textCheckKey(versionId, 'Proverbs', dayOfMonth));
 
   useEffect(() => {
-    let active = true;
-    const load = async () => {
-      setIsLoading(true);
-      try {
-        const data = await getProverb(dayOfMonth, versionId);
-        if (active) setLoaded({ key: requestKey, data });
-      } catch (err) {
-        if (active) console.error('Failed to fetch proverb:', err);
-      } finally {
-        if (active) setIsLoading(false);
-      }
-    };
-    load();
-    return () => { active = false; };
-  }, [dayOfMonth, versionId, requestKey, retry, checkedAt]);
+    let live = true;
+    getProverb(dayOfMonth, versionId).then(
+      (data) => { if (live) setResult({ key, data }); },
+      // A failed background re-read keeps the chapter already on screen.
+      () => { if (live) setResult((r) => (r?.key === key ? r : { key, data: null })); },
+    );
+    return () => { live = false; };
+  }, [dayOfMonth, versionId, key, retry, checkedAt]);
 
-  // A failed load is tried again when the connection comes back. Only while
-  // there is nothing to show: a loaded chapter needs no retry.
+  const proverbContent = result?.key === key ? result.data : null;
+
+  // A failed load is tried again when the connection comes back.
+  const missing = proverbContent === null;
   useEffect(() => {
-    if (proverbContent) return;
-    const onOnline = () => setRetry((n) => n + 1);
+    if (!missing) return;
+    const onOnline = () => { setRetry((n) => n + 1); };
     window.addEventListener('online', onOnline);
-    return () => window.removeEventListener('online', onOnline);
-  }, [proverbContent]);
+    return () => { window.removeEventListener('online', onOnline); };
+  }, [missing]);
 
-  // Skips every saved copy: for a chapter that failed its text check.
-  const reloadProverb = async () => {
-    setIsReloading(true);
-    try {
-      const data = await refetchProverb(dayOfMonth, versionId);
-      setLoaded({ key: requestKey, data });
-    } catch (err) {
-      console.error('Failed to reload proverb:', err);
-    } finally {
-      setIsReloading(false);
-    }
+  /** Skips every saved copy: for a chapter that failed its text check. */
+  const reloadProverb = () => {
+    setResult(null);
+    refetchProverb(dayOfMonth, versionId).then(
+      (data) => { setResult({ key, data }); },
+      () => { setResult({ key, data: null }); },
+    );
   };
 
   return {
-    proverbSnippet,
     proverbContent,
-    // A background re-read of a chapter already on screen is not "loading":
-    // showing the spinner for it would blank the text for a moment.
-    isFetchingProverb: isReloading || (isLoading && !proverbContent),
+    proverbSnippet: proverbContent?.verses.at(0)?.text ?? null,
+    isFetchingProverb: result?.key !== key,
     reloadProverb,
   };
 }

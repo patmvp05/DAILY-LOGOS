@@ -1,163 +1,60 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
+import { CATEGORIES, DEFAULT_BIBLE_VERSION } from '../constants';
+import type { AppState, Devotional, Progress, Settings } from '../types';
+import { toProgress } from './plan';
 
-import { AppState, Devotional, Progress, UserSettings } from '../types';
-import { CATEGORIES } from '../constants';
-import { normalizeProgressPosition } from './bible';
-import { get, set } from 'idb-keyval';
-
+// The whole state lives in one localStorage entry, written on every change, so
+// the first paint after a launch always has the latest position. Signed in,
+// Firestore's snapshots then take over.
 const STORAGE_KEY = 'seven_seals_bible_progress';
 
-export function hasStoredStateSync(): boolean {
-  try {
-    return !!localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return false;
-  }
-}
-
-const DEFAULT_PROGRESS: Progress[] = CATEGORIES.map((cat) => ({
-  categoryId: cat.id,
-  bookIndex: 0,
-  chapter: 1,
-}));
-
-const DEFAULT_SETTINGS: UserSettings = {
-  startDate: '',
-  theme: 'system',
-};
-
 export const DEFAULT_DEVOTIONALS: Devotional[] = [
-  { 
-    id: 'insight', 
-    name: 'Insight for Living', 
-    url: 'https://insight.org/resources/daily-devotional',
-    description: "Chuck Swindoll's daily Bible study"
-  },
-  { 
-    id: 'utmost', 
-    name: 'My Utmost for His Highest', 
-    url: 'https://utmost.org/',
-    description: "Oswald Chambers' classic daily meditation"
-  },
-  { 
-    id: 'spurgeon', 
-    name: 'Morning and Evening', 
-    url: 'https://www.spurgeon.org/resource-library/morning-and-evening/',
-    description: "Charles Spurgeon's daily readings"
-  },
-  { 
-    id: 'streams', 
-    name: 'Streams in the Desert', 
-    url: 'https://www.crosswalk.com/devotionals/streams-in-the-desert/',
-    description: "L.B. Cowman's encouraging daily devotions"
-  },
-  {
-    id: 'daily-bread',
-    name: 'Our Daily Bread',
-    url: 'https://odb.org/',
-    description: 'Encouraging stories and biblical reflections'
-  }
+  { id: 'insight', name: 'Insight for Living', url: 'https://insight.org/resources/daily-devotional', description: "Chuck Swindoll's daily Bible study" },
+  { id: 'utmost', name: 'My Utmost for His Highest', url: 'https://utmost.org/', description: "Oswald Chambers' classic daily meditation" },
+  { id: 'spurgeon', name: 'Morning and Evening', url: 'https://www.spurgeon.org/resource-library/morning-and-evening/', description: "Charles Spurgeon's daily readings" },
+  { id: 'streams', name: 'Streams in the Desert', url: 'https://www.crosswalk.com/devotionals/streams-in-the-desert/', description: "L.B. Cowman's encouraging daily devotions" },
+  { id: 'daily-bread', name: 'Our Daily Bread', url: 'https://odb.org/', description: 'Encouraging stories and biblical reflections' },
 ];
 
-export const loadState = (): AppState => {
-  const defaultState: AppState = {
-    progress: DEFAULT_PROGRESS,
-    settings: DEFAULT_SETTINGS,
-    history: [],
-    proverbJournals: [],
-    customDevotionals: DEFAULT_DEVOTIONALS,
-    scriptureSprints: [],
-    completedBooks: new Set<string>(),
-  };
+export const toTheme = (t: unknown): Settings['theme'] => (t === 'light' || t === 'dark' ? t : 'system');
 
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (!stored) return defaultState;
-    const parsed = JSON.parse(stored);
-    const rawProgress: Progress[] = Array.isArray(parsed.progress) ? parsed.progress : defaultState.progress;
-    return {
-      progress: rawProgress.map(p => normalizeProgressPosition(p)),
-      settings: parsed.settings || defaultState.settings,
-      history: parsed.history || defaultState.history,
-      proverbJournals: parsed.proverbJournals || defaultState.proverbJournals,
-      customDevotionals: parsed.customDevotionals || defaultState.customDevotionals,
-      scriptureSprints: parsed.scriptureSprints || defaultState.scriptureSprints,
-      completedBooks: parsed.completedBooks ? new Set(parsed.completedBooks) : defaultState.completedBooks,
-      signedOutCompletedBooks: parsed.signedOutCompletedBooks ? new Set(parsed.signedOutCompletedBooks) : undefined,
-    };
-  } catch (error) {
-    console.warn("Storage load failed:", error);
-    return defaultState;
-  }
+type Stored = Partial<Omit<AppState, 'completedBooks' | 'progress' | 'settings'>> & {
+  progress?: Partial<Progress>[];
+  completedBooks?: string[];
+  settings?: Partial<Settings>;
 };
 
-export const loadStateAsync = async (): Promise<Partial<AppState> | null> => {
+function parse(json: string | null): Stored {
   try {
-    const idbState = await get(STORAGE_KEY);
-    if (idbState) {
-      // Migration for planStartDate -> startDate
-      if (idbState.settings && idbState.settings.planStartDate && !idbState.settings.startDate) {
-        idbState.settings.startDate = idbState.settings.planStartDate;
-        delete idbState.settings.planStartDate;
-        // Trigger a save to persist the migration
-        console.log("[Migration] Migrated planStartDate to startDate in IndexedDB.");
-      }
-
-      if (idbState.progress && Array.isArray(idbState.progress)) {
-        idbState.progress = idbState.progress.map((p: Progress) => normalizeProgressPosition(p));
-      }
-      if (idbState.completedBooks && Array.isArray(idbState.completedBooks)) {
-        idbState.completedBooks = new Set(idbState.completedBooks);
-      }
-      if (idbState.signedOutCompletedBooks && Array.isArray(idbState.signedOutCompletedBooks)) {
-        idbState.signedOutCompletedBooks = new Set(idbState.signedOutCompletedBooks);
-      }
-      return idbState;
-    }
-  } catch (e) {
-    console.warn("IndexedDB load failed:", e);
+    return json ? (JSON.parse(json) as Stored) : {};
+  } catch {
+    return {};
   }
-  return null;
-};
+}
 
-let lastSavedJson = '';
+const toSettings = (s: Partial<Settings>): Settings => ({
+  startDate: s.startDate ?? '',
+  theme: toTheme(s.theme),
+  bibleVersion: s.bibleVersion ?? DEFAULT_BIBLE_VERSION,
+  typography: s.typography === 'editorial' ? 'editorial' : 'default',
+});
 
-function serializeStateForStorage(state: AppState) {
-  const { isCloudHydrated: _ignored, ...rest } = state;
-  void _ignored;
+export function loadState(): AppState {
+  const s = parse(localStorage.getItem(STORAGE_KEY));
   return {
-    ...rest,
-    completedBooks: Array.from(state.completedBooks),
-    signedOutCompletedBooks: state.signedOutCompletedBooks
-      ? Array.from(state.signedOutCompletedBooks)
-      : undefined,
+    progress: CATEGORIES.map((c) => toProgress(c.id, s.progress?.find((p) => p.categoryId === c.id))),
+    settings: toSettings(s.settings ?? {}),
+    history: s.history ?? [],
+    proverbJournals: s.proverbJournals ?? [],
+    customDevotionals: s.customDevotionals ?? DEFAULT_DEVOTIONALS,
+    scriptureSprints: s.scriptureSprints ?? [],
+    completedBooks: new Set(s.completedBooks),
   };
 }
 
-export const saveStateSync = (state: AppState) => {
+export function saveState(state: AppState): void {
   try {
-    const toSave = serializeStateForStorage(state);
-    const json = JSON.stringify(toSave);
-
-    if (json === lastSavedJson) {
-      return;
-    }
-    lastSavedJson = json;
-
-    localStorage.setItem(STORAGE_KEY, json);
-
-    // Run IndexedDB writes in a non-blocking background task
-    set(STORAGE_KEY, toSave).catch(e => console.warn("IDB write failed sync:", e));
-  } catch (error) {
-    console.warn("Storage saveStateSync failed:", error);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, completedBooks: [...state.completedBooks] }));
+  } catch (e) {
+    console.warn('Saving state failed:', e);
   }
-};
-
-export const saveState = async (state: AppState) => {
-  // Persist synchronously to localStorage so first paint on next launch always
-  // has the latest state, then mirror to IndexedDB asynchronously.
-  saveStateSync(state);
-};
+}

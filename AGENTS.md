@@ -76,7 +76,7 @@
   2. **On screen:** the reader and the daily proverb show "All N verses checked" under the
      title, or a red notice naming the missing verses with a "Download again" button
      (`refetchChapterText` skips every saved copy). A KJV fallback counts as a failed check.
-     The dashboard's `TextCheckSummary` (phone summary strip; Plan Status card on desktop)
+     The dashboard's `TextCheckSummary` (in the Today card)
      says whether all preloaded chapters (next 7 per part + today's proverb) passed.
   3. **On GitHub every morning** (`.github/workflows/daily-bible-check.yml`, 22:47 UTC): the
      integrity test, then `scripts/check-live-bible.mts`, which downloads every NCV chapter and
@@ -117,9 +117,10 @@
 - **`textVersion` in each file** records which parser wrote it (2 = the Oct 2026 fixes). Run a
   scraper with `REFETCH=1` to re-download only files below the current version; it resumes
   where an interrupted run stopped. Changing what the parser writes means bumping
-  `TEXT_VERSION` in the scraper AND the cache prefixes in `chapterText.ts` (`chapter_text_v8_`)
-  and `bibleCache.ts` (`bible_chapter_cache_v13_`) plus `STATIC_CACHE_BUST`: a phone otherwise
-  keeps the chapter (and its reading time) it cached from the old text forever.
+  `TEXT_VERSION` in the scraper AND `CACHE_PREFIX` (`chapter_text_v8_`) plus `STATIC_CACHE_BUST` in
+  `chapterText.ts`: a phone otherwise keeps the chapter it cached from the old text forever.
+  (Card previews and reading times are derived from that same cached text, `bibleCache.ts`; the
+  separate `bible_chapter_cache_v13_` localStorage cache was removed in Dec 2026.)
 - **WEB and KJV come from bible-api.com and need two accommodations (verified against the live
   service, Nov 2026).** (1) Every request carries `single_chapter_book_matching=indifferent`:
   without it "Jude 1" means verse 1, so Obadiah, Philemon, 2 John, 3 John and Jude loaded ONE
@@ -146,10 +147,10 @@
   `public/devotionals/{slug}/{MM-DD}.json`, selected by **local** device date (rolls over at
   local midnight — correct regardless of timezone). Schema: `{slug,date,title,entries:[{period?,
   scripture?,reference?,body:[…paragraphs]}],author,source}`. Fetched via
-  `src/lib/devotionalContent.ts` (two-tier memory+IndexedDB cache, `devotional_v1_…`, `?b=`
+  `src/lib/devotionalContent.ts` (memory + IndexedDB cache, `devotional_v1_…`, `?b=`
   cache-bust, 02-29→02-28 fallback), hook `useDevotional.ts`, rendered by
   `DevotionalReaderModal.tsx`. Prefetches yesterday/today/tomorrow on load/online
-  (`AppContext.tsx`). Scroll-to-bottom or close logs a once-per-day read (`logDevotionalRead`,
+  (`useBackgroundWork.ts`). Scroll-to-bottom or close logs a once-per-day read (`logDevotional`,
   `categoryId:'devotional'`, `chapter:0` — counts toward streak, not plan progress).
 - **Currently internal (4):**
   - **Spurgeon's Morning & Evening** (`morning-evening`, 2 readings/day) — CCEL,
@@ -183,7 +184,7 @@
   in Settings. Before, it was device-only: the listener and rules existed but nothing wrote. The
   cloud copy is now the master list and the built-ins are stored in it like any other entry
   (deleting one on a phone removes it on the iPad). On the first snapshot after launch
-  `devotionalsToUpload` seeds an EMPTY cloud with everything on the device; when the cloud has
+  (`listenToCloud` in `src/lib/cloud.ts`) `devotionalsToUpload` seeds an EMPTY cloud with everything on the device; when the cloud has
   entries it wins, and only the user's own additions are uploaded (a built-in missing from the
   cloud was deleted elsewhere and must not come back). Order is fixed by `orderDevotionals`
   (built-ins in their usual order, then the user's by name) because a snapshot arrives sorted by
@@ -198,15 +199,16 @@
   NetworkFirst (`static-devotional-text-v1`) — same anti-poisoning reasoning as `/bible/**`.
 
 ## Caching & Prefetch
-- **Two-tier text cache:** L1 memory Map → L2 IndexedDB (idb-keyval), keyed by
-  version+book+chapter (`chapter_text_v8_…`). Once read, a complete chapter is kept and works
-  offline; every read re-checks it (see "Three checks run every day"). Fallbacks are L1-only. Bump the prefix when the cache could hold
-  stale entries from a prior architecture.
+- **Text cache:** memory Map → IndexedDB (idb-keyval, through `src/lib/idb.ts`, which never
+  throws), keyed by version+book+chapter (`chapter_text_v8_…`). Once read, a complete chapter is
+  kept and works offline; every read re-checks it (see "Three checks run every day"). Fallbacks
+  are memory-only. Bump the prefix when the cache could hold stale entries; `purgeOldCaches`
+  deletes older prefixes once.
 - **Look-ahead prefetch:** `src/lib/prefetchBible.ts` warms the next 7 chapters per
-  category in the selected version on app start / progress change / reconnect (wired in
-  `src/state/AppContext.tsx`). It's best-effort and idempotent. "The next 7" comes from the
-  plan itself: `upcomingChapters` returns the `historySteps` of `calculateNextProgress`, i.e.
-  exactly what seven presses of `+` would log (skips finished books, wraps to the first unread
+  part in the selected version on app start / progress change / reconnect (wired in
+  `src/hooks/useBackgroundWork.ts`). It's best-effort and idempotent. "The next 7" comes from the
+  plan itself: `upcoming` in `src/lib/plan.ts` repeats `advance`, i.e. exactly what seven
+  presses of `+` would log (skips finished books, wraps to the first unread
   book at the end of a part, resumes a half-read book at its saved chapter). Do not walk the
   book list by hand here: the old hand-rolled walk preloaded finished books and stopped at the
   end of a part (Nov 2026).
@@ -242,8 +244,18 @@
   workflows for `GITHUB_TOKEN` pushes (anti-recursion). So the Firebase deploy does NOT fire
   on the bot's commit. After a scrape lands, push any follow-up commit to `main` (a normal
   user push) to deploy the new static files.
-- **Offline Mode:** a local sync queue in IndexedDB caches reading progress when offline and
-  syncs to Firebase on reconnection.
+- **State and sync (Dec 2026 rewrite).** There is no React context for data. `src/state/store.ts`
+  holds the app state outside React (`useAppState()` reads it; `send(action)` runs the reducer and
+  saves to localStorage synchronously, so first paint always has the latest progress) and exports
+  every user action as a plain function (`readNext`, `stepBack`, `jumpToBook`, `undoFinish`,
+  `toggleBook`, `logProverb`, …). A plan action builds ONE `PlanChange` (`src/state/reducer.ts`)
+  that is applied locally and written to Firestore as one batch, so the two never disagree.
+  UI state is `src/state/ui.ts`: one `Overlay` union (only one full-screen surface open at a time),
+  plus confirm and toast. **Signed in, Firestore is the source of truth:** its persistent cache
+  keeps unsent writes across launches and shows them in every snapshot immediately, so a snapshot
+  simply replaces local history, finished books, settings, journals, devotionals and sprints.
+  Progress alone is merged (`resolveProgress`, below), because a device can change it offline from
+  a stale position. All Firestore code is `src/lib/cloud.ts`.
 - **App updates must never reload mid-read, and devotional-only commits must not trigger app reloads.**
   The service worker is `registerType: 'prompt'`
   and `vite.config.ts` must NOT set `workbox.skipWaiting`. `autoUpdate` hard-reloads the page
@@ -251,25 +263,20 @@
   to intercept) and `main.tsx` checks for updates on every foreground — so a deploy reloaded
   the app a second after launch, right as you tapped into a chapter. It read as the reader
   closing itself. Now the worker parks in `waiting`, `onNeedRefresh` hands the activate
-  function to `src/lib/appUpdate.ts`, and `useDeferredAppUpdate` applies it when no overlay is
-  open or the app is backgrounded. Re-adding `skipWaiting: true` breaks this **silently** (the
+  function to `src/lib/appUpdate.ts`, which applies it when no overlay or confirm dialog is open
+  (`setBusy`, from App.tsx) or the app is backgrounded. Re-adding `skipWaiting: true` breaks this **silently** (the
   worker never waits, so `onNeedRefresh` never fires) — `scripts/test-app-update.mts` guards it.
   Furthermore, `vite.config.ts` stamps `__APP_VERSION__` from a SHA-256 hash of the app's own
   source files (`src/`, `index.html`, `package.json`, `vite.config.ts`) rather than
   `git rev-parse --short HEAD`, so morning devotional refreshes under `public/devotionals/`
   don't alter `index.html` or trigger an app update prompt.
 - **Launch stability & single auth/sync state:**
-  - `useAuth()` (`src/hooks/useAuth.ts`) uses a module-level singleton store so all callers
-    (`App.tsx`, `AppModals.tsx`, `SettingsModal.tsx`) share one `onAuthStateChanged` subscription,
-    never block `setUser` on `initializeUser()`, and keep `isAuthLoading` true until Firebase Auth
-    settles so signed-out UI ("Sync Your Progress" card / "Sign in" button) never flashes while
-    restoring a session.
-  - `"Syncing..."` (`src/hooks/useSyncState.ts`) is only shown for user-initiated writes (not
-    listener startup or `background: true` launch reconciliation writes) and only if a write
-    remains pending for > 1 second.
-  - `saveState` (`src/lib/storage.ts`) writes synchronously to `localStorage` on every state
-    change so first paint always has the latest progress, completed books, and history without
-    waiting for IndexedDB hydration.
+  - `useAuth()` (`src/hooks/useAuth.ts`) is one module-level `onAuthStateChanged` subscription
+    returning `{kind: 'loading' | 'signedOut' | 'signedIn'}`; it stays `loading` until Firebase
+    restores the session, so signed-out UI never flashes.
+  - The sync badge (`src/lib/syncStatus.ts`) shows "Syncing…" only when a write is pending for
+    over a second. A transient error clears on the next snapshot; a terminal one (permission
+    denied …) stays red until a write succeeds.
 
 ## Reading Plan, Book Completion & Multi-Device Sync Rules
 - **Proverbs is `dailyOnly: true` at `wisdom.books[1]` (never delete from the array):**
@@ -278,15 +285,15 @@
     would shift Ecclesiastes (`bookIndex: 2`) and Song of Solomon (`bookIndex: 3`) down by one
     and corrupt saved positions across devices.
   - Keep Proverbs at `wisdom.books[1]` with `dailyOnly: true` and skip `dailyOnly` books
-    everywhere (`isPlanBook`, `getPlanBooks`, `computeProgressStats`, `calculateNextProgress`,
-    `BookSelectorModal`, `CategoryPlanModal`, `prefetchBible`).
+    everywhere (all of `src/lib/plan.ts` goes through `isOpen`; `computeProgressStats`,
+    `BookSelectorModal`, `CategoryPlanModal`).
   - Plan totals are **65 books** and **1,158 chapters** (`TOTAL_PLAN_BOOKS = 65`,
     `TOTAL_PLAN_CHAPTERS = 1158`; Wisdom = Job 42 + Ecclesiastes 12 + Song of Solomon 8 = 62).
-  - If a saved Wisdom position ever points at `bookIndex: 1` (Proverbs), `normalizeProgressPosition`
-    normalizes it to Ecclesiastes chapter 1 (`bookIndex: 2, chapter: 1`). Legacy
+  - If a saved Wisdom position ever points at `bookIndex: 1` (Proverbs), `toProgress`
+    (which reads every stored or synced progress doc) normalizes it to Ecclesiastes chapter 1 (`bookIndex: 2, chapter: 1`). Legacy
     `wisdom:Proverbs` completion docs and old history entries remain untouched in storage/cloud
     and are ignored by plan progress math.
-  - Daily Proverb reads (`logProverbRead`) record `categoryName: 'Daily Proverb'`, keep
+  - Daily Proverb reads (`logProverb`) record `categoryName: 'Daily Proverb'`, keep
     `bookName: 'Proverbs'`, and store the real chapter `readTime`.
 - **Finishing a book, switching books & completed parts:**
   - Finishing a book's last chapter (via card `+` or reader primary button) logs that chapter
@@ -294,35 +301,37 @@
     (first unread plan book after the finished book, or wrapping to the first unread plan book
     from the start of the part), and opens `BookFinishedModal` (`"You finished X. Up next: Y
     (recommended)."` with unread book choices and `"Undo, I'm not done with X"`).
-  - Switching away from a book partway (`switchBookInProgress` / `JUMP_TO_BOOK`) saves the
+  - Switching away from a book partway (`moveTo` / `jumpToBook`) saves the
     current chapter in `progress.partialChapters[bookName]` so read chapters continue to count
     in `computeProgressStats` and resuming that book later starts at the saved chapter.
   - Stepping backward with `-` stays inside the current book (stops at chapter 1). Undoing a
-    finished book goes through `BookFinishedModal`'s Undo action (`UNDO_FINISH_BOOK`) or
+    finished book goes through `BookFinishedModal`'s Undo action (`undoFinish`) or
     Full Plan (`CategoryPlanModal`, which requires confirmation before toggling completion).
   - When all plan books in a part are completed (`isCategoryComplete`), it shows as one slim
     row under "Finished" (not a full card), and the Today card counts only active parts
     (`"X of 6 parts today"`).
   - **The daily proverb counts as the Wisdom part for the day** (`partsReadToday` in
-    `src/lib/bible.ts`, Nov 2026). Proverbs is Wisdom's daily-only book, read every day instead
+    `src/lib/stats.ts`, Nov 2026). Proverbs is Wisdom's daily-only book, read every day instead
     of in the plan, so a Proverbs history entry dated today fills Wisdom's segment in "X of 6
     parts today", and the Wisdom card shows done-for-today ("✓ Proverbs 3 read today", sorted
-    after unread parts). It never moves Wisdom's plan pointer. `scripts/test-parts-today.mts`.
+    after unread parts). It never moves Wisdom's plan pointer. `scripts/test-plan.mts`.
     A part counts as read today only when TODAY'S HISTORY has an entry for it, never because its
     pointer's `localDate` is today: the reducer stamps that on every change to the position (minus,
     switching books, finishing or undoing a book), which made a part look done with 0 chapters read
     (changed Nov 2026).
-- **Revision-aware conflict resolution & signed-out completion tracking:**
-  - `Progress` docs carry a monotonic `revision` integer. Every user progress change sets
-    `revision` to `(current.revision ?? 0) + 1`. In `resolveProgressConflict`, higher
-    `revision` wins (allowing deliberate backward book choices and Undo to hold across devices
-    without trusting wall clocks); on a tie or when either side lacks `revision`, it falls back
-    to the furthest-position rule. `partialChapters` are preserved across merges even if an
-    older app version writes a doc without `partialChapters`.
-  - `AppState.signedOutCompletedBooks` tracks book completions made while signed out. On the
-    first `CompletedBooks` snapshot after launch, `useFirestoreSync` only uploads completions
-    present in `signedOutCompletedBooks`, so an Undo made on another device is never
-    re-uploaded from stale local state.
+- **Revision-aware progress (`src/lib/plan.ts`):**
+  - `Progress` docs carry a `revision`; every change sets it to the previous one + 1. In
+    `resolveProgress` the higher revision wins whole, bookmarks included (so an Undo or a
+    backward book choice holds across devices without trusting clocks); on a tie, the further
+    position. After each progress snapshot, `progressToSave` writes back any local position the
+    cloud lacks (a change made offline). `scripts/test-plan.mts` simulates three devices going
+    on and offline and checks they converge and never lose a read chapter.
+  - Until Dec 2026 the loser's bookmarks were merged into the winner's, so a stale "1 Chronicles:
+    15" bookmark spread to every device and could never be cleared; and the stored pointer could
+    rest on a finished book, which the History card showed solid blue every day. Cards and the
+    reader now show `readingPosition` (the book the next `+` reads), never a finished book.
+  - Signed out, everything stays on the device. Signing in takes the cloud's history and
+    finished books as they are (completions made while signed out are not uploaded).
 - **Per-book reading time fallback table (`BOOK_READ_MINUTES`):**
   - Generated from the committed NCV Bible text (`public/bible/NCV/{bookId}/{chapter}.json`) at
     225 words per minute by `scripts/compute-read-minutes.mts` and verified in
@@ -341,7 +350,7 @@
   `preventDefault()` on `vite:preloadError` — that makes Vite continue, so the import resolves
   `undefined` and the failure resurfaces as an unrecognisable `Cannot read properties of
   undefined`; `scripts/test-chunk-recovery.mts` asserts it stays out.
-- **Full-bleed modals must guard their own close buttons.** `useOverlayDismiss` only guards the
+- **Full-bleed modals must guard their own close buttons.** A backdrop tap guard only covers the
   backdrop, which assumes the iOS ghost click lands there. That holds for an `inset-4` modal;
   it does not for the reader or sprint sheet, which are `fixed inset-0` on a phone — the ghost
   click lands *inside* the window, on whatever was under the tap. Those use `useTapGuard` on
@@ -374,7 +383,7 @@
   today, streak with the last 7 days, minutes read today, whole-Bible progress, the text check,
   Full Plan and the 24-hour sprint; it replaced the summary strip, Today's Reading, Plan Status
   and the sprint card), Resume Reading (`order-3`), the reading parts (`order-4`), finished parts
-  as one slim row each (`order-5`; tapping opens the part's books), then the devotionals last
+  as one slim row each (`order-5`; tapping opens the part's Full Plan), then the devotionals last
   (`order-6`, with a check on any read today). On desktop the left column holds the proverb,
   Today, Resume and devotionals, the right column the parts. The two column wrappers are
   `display: contents` below `lg`, so a new block needs its own `order-*` plus `lg:order-none`, or

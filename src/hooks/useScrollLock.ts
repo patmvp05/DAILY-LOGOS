@@ -1,44 +1,15 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useEffect } from 'react';
 
-let lockCount = 0;
-let savedScrollY = 0;
-
-export function useScrollLock(lock: boolean) {
+/** Freeze the page behind an overlay (position: fixed is the only lock iOS Safari honors). */
+export function useScrollLock(lock: boolean): void {
   useEffect(() => {
     if (!lock) return;
-
-    // Increment count
-    lockCount++;
-
-    // Only set styles on the first lock
-    if (lockCount === 1) {
-      savedScrollY = window.scrollY;
-      document.body.style.position = 'fixed';
-      document.body.style.top = `-${savedScrollY}px`;
-      document.body.style.width = '100%';
-      // On iOS Safari, we use overflow: hidden; fixed position handles the lock.
-      // Scrollbar space is less of an issue on mobile.
-      document.body.style.overflow = 'hidden'; 
-    }
-
+    const y = window.scrollY;
+    const style = document.body.style;
+    Object.assign(style, { position: 'fixed', top: `-${y}px`, width: '100%', overflow: 'hidden' });
     return () => {
-      lockCount = Math.max(0, lockCount - 1);
-      if (lockCount === 0) {
-        document.body.style.position = '';
-        document.body.style.top = '';
-        document.body.style.width = '';
-        document.body.style.overflow = '';
-        
-        // requestAnimationFrame avoids layout thrash on iOS Safari
-        requestAnimationFrame(() => {
-          window.scrollTo(0, savedScrollY);
-        });
-      }
+      Object.assign(style, { position: '', top: '', width: '', overflow: '' });
+      requestAnimationFrame(() => { window.scrollTo(0, y); });
     };
   }, [lock]);
 }

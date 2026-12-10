@@ -1,22 +1,10 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import VERSE_COUNTS from '../../scripts/lib/verse-counts.json';
 
-/**
- * Is this chapter's text complete? Checked on the phone every time a chapter
- * is loaded, and so every day for the seven chapters per part the app
- * preloads.
- *
- * NCV Numbers 7 once reached this screen with 17 of its 89 verses and nobody
- * could tell. The server now refuses to publish an incomplete chapter
- * (scripts/test-bible-integrity.mts); this is the second, independent check on
- * the copy actually shown, including copies saved on the phone. Same verse
- * table and same rules as scripts/lib/bible-check.mjs; a test asserts the two
- * agree on every stored chapter.
- */
+// Is this chapter's text complete? Checked on the phone every time a chapter is
+// loaded (NCV Numbers 7 once showed 17 of its 89 verses and nobody could tell).
+// Same verse table and rules as scripts/lib/bible-check.mjs; a test asserts the
+// two agree on every stored chapter.
+
 export interface ChapterCheck {
   ok: boolean;
   /** Last verse number of the chapter in this translation (3 John: 14 or 15). */
@@ -35,90 +23,80 @@ interface NumberedVerse {
   text: string;
 }
 
-const counts = VERSE_COUNTS.chapters as Record<string, number[]>;
-const alternates = VERSE_COUNTS.alternateLastVerse as unknown as Record<string, number[] | string>;
-const omittable = VERSE_COUNTS.omittable.verses as string[];
+const counts = VERSE_COUNTS.chapters as Partial<Record<string, number[]>>;
+const alternates = VERSE_COUNTS.alternateLastVerse as unknown as Partial<Record<string, number[] | string>>;
+const omittable = VERSE_COUNTS.omittable.verses;
 const JUNK_TEXT = /prohibited me from using|bolls\.life|biblegateway\.com|All rights reserved|Copyright ©/i;
 
-/**
- * Where the World English Bible numbers a chapter differently from the table
- * (ESV-style). The text is the same; WEB prints the doxology at Romans 16:25-27
- * as Romans 14:24-26. Read from the live service, not guessed: Romans 14 has 26
- * verses and Romans 16 has 25. Applies to WEB only, so the seven stored
- * translations are checked exactly as strictly as before. Other WEB chapters
- * have not been surveyed: one that differs shows the red notice, never wrong text.
- */
-const WEB_LAST_VERSE: Record<string, number> = { 'Romans 14': 26, 'Romans 16': 25 };
+// WEB prints the doxology of Romans 16:25-27 as Romans 14:24-26 (read from the
+// live service). WEB only: the stored translations stay checked exactly.
+const WEB_LAST_VERSE: Partial<Record<string, number>> = { 'Romans 14': 26, 'Romans 16': 25 };
 
-export function checkChapterVerses(
-  verses: NumberedVerse[],
-  bookName: string,
-  chapter: number,
-  versionId?: string
-): ChapterCheck {
-  const fail = (problems: string[], lastVerse = 0, missing: number[] = []): ChapterCheck =>
-    ({ ok: false, lastVerse, footnoted: [], missing, problems });
-
-  const chapterCounts = counts[bookName];
-  if (!chapterCounts || chapter < 1 || chapter > chapterCounts.length) {
-    return fail([`No verse count for ${bookName} ${chapter}`]);
-  }
-  const key = `${bookName} ${chapter}`;
+function allowedLastVerses(key: string, tableLast: number, versionId?: string): number[] {
   const alt = alternates[key];
-  const webLast = versionId === 'web' ? WEB_LAST_VERSE[key] : undefined;
-  const allowedLast = [
-    chapterCounts[chapter - 1],
-    ...(Array.isArray(alt) ? alt : []),
-    ...(webLast !== undefined ? [webLast] : []),
-  ];
-  const mayOmit = new Set(
-    omittable.filter((r) => r.split(':')[0] === key).map((r) => Number(r.split(':')[1]))
-  );
+  const web = versionId === 'web' ? WEB_LAST_VERSE[key] : undefined;
+  return [tableLast, ...(Array.isArray(alt) ? alt : []), ...(web === undefined ? [] : [web])];
+}
 
-  const problems: string[] = [];
+/** Every verse number covered (a combined passage covers verse..verseEnd), and numbering problems. */
+function coverage(verses: NumberedVerse[]): { have: Set<number>; problems: string[] } {
   const have = new Set<number>();
+  const problems: string[] = [];
   let lastEnd = 0;
-  for (const v of verses) {
-    const start = v.verse;
-    const end = v.verseEnd ?? v.verse;
+  for (const { verse: start, verseEnd, text } of verses) {
+    const end = verseEnd ?? start;
     if (!Number.isInteger(start) || !Number.isInteger(end) || end < start) {
       problems.push(`Bad verse number ${start}`);
       continue;
     }
     if (start <= lastEnd) problems.push(`Verse ${start} is out of order or repeated`);
+    if (!text.trim()) problems.push(`Verse ${start} is empty`);
     lastEnd = Math.max(lastEnd, end);
-    if (!String(v.text || '').trim()) problems.push(`Verse ${start} is empty`);
     for (let n = start; n <= end; n++) have.add(n);
   }
-
-  const texts = verses.map((v) => String(v.text || ''));
-  if (texts.some((t) => JUNK_TEXT.test(t))) problems.push('Contains a notice instead of scripture');
-  if (texts.length >= 5) {
-    const freq = new Map<string, number>();
-    for (const t of texts) freq.set(t, (freq.get(t) ?? 0) + 1);
-    const top = Math.max(...freq.values());
-    if (top > texts.length / 2) problems.push(`${top} of ${texts.length} verses have identical text`);
-  }
-
-  let best: { last: number; missing: number[]; extra: number[] } | null = null;
-  for (const n of allowedLast) {
-    const missing: number[] = [];
-    for (let i = 1; i <= n; i++) if (!have.has(i) && !mayOmit.has(i)) missing.push(i);
-    const extra = [...have].filter((x) => x > n).sort((a, b) => a - b);
-    if (!missing.length && !extra.length) { best = { last: n, missing, extra }; break; }
-    if (!best || missing.length + extra.length < best.missing.length + best.extra.length) {
-      best = { last: n, missing, extra };
-    }
-  }
-  const last = best?.last ?? allowedLast[0];
-  if (best?.missing.length) problems.push(`Missing ${describeVerses(best.missing)}`);
-  if (best?.extra.length) problems.push(`Unexpected ${describeVerses(best.extra)}`);
-  const footnoted = [...mayOmit].filter((n) => n <= last && !have.has(n)).sort((a, b) => a - b);
-
-  return { ok: problems.length === 0, lastVerse: last, footnoted, missing: best?.missing ?? [], problems };
+  return { have, problems };
 }
 
-/** "verse 4", "verses 3–4", "verses 12–83 and 85". */
+/** A notice in place of scripture, or most verses sharing one text (a placeholder repeated). */
+function textProblems(texts: string[]): string[] {
+  const problems = texts.some((t) => JUNK_TEXT.test(t)) ? ['Contains a notice instead of scripture'] : [];
+  const freq = new Map<string, number>();
+  texts.forEach((t) => freq.set(t, (freq.get(t) ?? 0) + 1));
+  const top = Math.max(0, ...freq.values());
+  if (texts.length >= 5 && top > texts.length / 2) problems.push(`${top} of ${texts.length} verses have identical text`);
+  return problems;
+}
+
+interface Fit { last: number; missing: number[]; extra: number[] }
+
+/** The allowed last verse that explains the most of what is there. */
+function bestFit(allowed: number[], have: Set<number>, mayOmit: Set<number>): Fit {
+  const fits = allowed.map((last) => ({
+    last,
+    missing: Array.from({ length: last }, (_, i) => i + 1).filter((n) => !have.has(n) && !mayOmit.has(n)),
+    extra: [...have].filter((n) => n > last).sort((a, b) => a - b),
+  }));
+  const size = (f: Fit) => f.missing.length + f.extra.length;
+  return fits.reduce((best, f) => (size(f) < size(best) ? f : best));
+}
+
+export function checkChapterVerses(verses: NumberedVerse[], bookName: string, chapter: number, versionId?: string): ChapterCheck {
+  const tableLast = counts[bookName]?.[chapter - 1];
+  if (tableLast === undefined) {
+    return { ok: false, lastVerse: 0, footnoted: [], missing: [], problems: [`No verse count for ${bookName} ${chapter}`] };
+  }
+  const key = `${bookName} ${chapter}`;
+  const mayOmit = new Set(omittable.filter((r) => r.split(':')[0] === key).map((r) => Number(r.split(':')[1])));
+  const { have, problems } = coverage(verses);
+  problems.push(...textProblems(verses.map((v) => v.text)));
+  const fit = bestFit(allowedLastVerses(key, tableLast, versionId), have, mayOmit);
+  if (fit.missing.length) problems.push(`Missing ${describeVerses(fit.missing)}`);
+  if (fit.extra.length) problems.push(`Unexpected ${describeVerses(fit.extra)}`);
+  const footnoted = [...mayOmit].filter((n) => n <= fit.last && !have.has(n)).sort((a, b) => a - b);
+  return { ok: problems.length === 0, lastVerse: fit.last, footnoted, missing: fit.missing, problems };
+}
+
+/** "verse 4", "verses 12–83", "verses 3, 7 and 9–11". */
 export function describeVerses(nums: number[]): string {
   const sorted = [...nums].sort((a, b) => a - b);
   const runs: string[] = [];
@@ -127,7 +105,6 @@ export function describeVerses(nums: number[]): string {
     while (i + 1 < sorted.length && sorted[i + 1] === sorted[i] + 1) i++;
     runs.push(start === sorted[i] ? String(start) : `${start}–${sorted[i]}`);
   }
-  const label = sorted.length === 1 ? 'verse' : 'verses';
   const list = runs.length > 1 ? `${runs.slice(0, -1).join(', ')} and ${runs[runs.length - 1]}` : runs[0];
-  return `${label} ${list}`;
+  return `${sorted.length === 1 ? 'verse' : 'verses'} ${list}`;
 }

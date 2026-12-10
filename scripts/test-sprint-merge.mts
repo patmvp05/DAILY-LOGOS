@@ -78,40 +78,33 @@ ok('clear deletes the day for all devices', !(await getDoc(ref(deviceB))).exists
 // upload and got the pre-toggle value (done:false), so the cloud contradicted
 // the screen and B received an un-ticked hour.
 {
-  const { appReducer, getSprintHour } = await import('../src/state/appReducer');
-  const blank = (): import('../src/types').AppState => ({
-    progress: [], settings: { theme: 'system', startDate: '' }, history: [],
+  const { reducer } = await import('../src/state/reducer');
+  type AppState = import('../src/types').AppState;
+  const blank = (): AppState => ({
+    progress: [], settings: { theme: 'system', startDate: '', bibleVersion: 'web', typography: 'default' }, history: [],
     proverbJournals: [], customDevotionals: [], scriptureSprints: [],
     completedBooks: new Set<string>(),
   });
+  const hour = (s: AppState) => s.scriptureSprints.find((x) => x.date === DAY)?.hours['8'];
   const DAY = '2026-09-09';
   const dref = doc(deviceA, 'users', UID, 'sprints', DAY);
 
-  // Device A: exactly what useReadingActions.toggleSprintHour does.
-  let a = blank();
-  const prev = getSprintHour(a.scriptureSprints, DAY, 8);
-  const uploaded = { ...prev, done: !prev.done, reference: 'Isaiah 8' };
-  a = appReducer(a, { type: 'SET_SPRINT_HOUR', date: DAY, hour: 8, slot: uploaded });
-  await setDoc(dref, { date: DAY, hours: { '8': { done: uploaded.done, reference: uploaded.reference ?? '' } } }, { merge: true });
+  // Device A: exactly what the store's setSprintHour does.
+  const uploaded = { done: true, reference: 'Isaiah 8' };
+  let a = reducer(blank(), { type: 'sprint', sprint: { date: DAY, hours: { '8': uploaded } } });
+  await setDoc(dref, { date: DAY, hours: { '8': uploaded } }, { merge: true });
+  ok('A shows the hour ticked', hour(a)?.done === true);
 
-  ok('A shows the hour ticked', getSprintHour(a.scriptureSprints, DAY, 8).done === true);
-
-  // Device B: read the cloud and run it through CLOUD_SYNC_SPRINTS.
+  // Device B: the cloud snapshot, as src/lib/cloud.ts reads it.
   const snap = await getDoc(doc(deviceB, 'users', UID, 'sprints', DAY));
-  const raw = snap.data() as { date: string; hours: Record<string, { done?: boolean; reference?: string }> };
-  const hours: Record<string, { done: boolean; reference?: string }> = {};
-  for (const [k, v] of Object.entries(raw.hours)) hours[k] = { done: !!v?.done, reference: v?.reference || undefined };
-  let b = blank();
-  b = appReducer(b, { type: 'CLOUD_SYNC_SPRINTS', sprints: [{ date: raw.date, hours }] });
-
-  ok('B receives the tick from A', getSprintHour(b.scriptureSprints, DAY, 8).done === true,
-     JSON.stringify(b.scriptureSprints));
-  ok('B receives the reference too', getSprintHour(b.scriptureSprints, DAY, 8).reference === 'Isaiah 8');
+  const sprint = snap.data() as import('../src/types').ScriptureSprint;
+  const b = reducer(blank(), { type: 'cloud', snapshot: { kind: 'sprints', sprints: [sprint] } });
+  ok('B receives the tick from A', hour(b)?.done === true, JSON.stringify(b.scriptureSprints));
+  ok('B receives the reference too', hour(b)?.reference === 'Isaiah 8');
 
   // And A must not be reverted when its own snapshot echoes back.
-  a = appReducer(a, { type: 'CLOUD_SYNC_SPRINTS', sprints: [{ date: raw.date, hours }] });
-  ok('A is not reverted by the echo of its own write',
-     getSprintHour(a.scriptureSprints, DAY, 8).done === true);
+  a = reducer(a, { type: 'cloud', snapshot: { kind: 'sprints', sprints: [sprint] } });
+  ok('A is not reverted by the echo of its own write', hour(a)?.done === true);
 }
 
 await env.cleanup();

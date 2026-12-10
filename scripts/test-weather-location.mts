@@ -51,10 +51,9 @@ const GALLUP = { lat: 35.5281, lng: -108.7426 };
 function device(opts: {
   storage?: ReturnType<typeof memoryStorage> | null;
   position?: { lat: number; lng: number } | 'denied';
-  legacy?: { lat?: number; lng?: number; city?: string };
   city?: string;
 } = {}) {
-  const counts = { prompts: 0, legacyReads: 0 };
+  const counts = { prompts: 0 };
   // Each reading of the clock is six hours later, so the launches below span
   // days — an age limit on the saved location (the old one-hour rule) would
   // show up here as extra prompts.
@@ -67,7 +66,6 @@ function device(opts: {
       return opts.position;
     },
     reverseGeocode: async () => opts.city ?? 'Gallup',
-    loadLegacy: async () => { counts.legacyReads++; return opts.legacy; },
     now: () => (clock += 6 * 60 * 60 * 1000),
   };
   return { deps, counts };
@@ -111,31 +109,6 @@ function device(opts: {
   for (let i = 0; i < 10; i++) await resolveWeatherLocation({}, deps);
   ok('a refusal is not followed by a prompt on every launch', counts.prompts === 1,
      `asked ${counts.prompts}x`);
-}
-
-// ── Existing installs: the old IndexedDB coordinates carry over, no prompt
-{
-  const { deps, counts } = device({ position: GALLUP, legacy: { lat: 10.78, lng: 106.7, city: 'Thu Duc' } });
-  const loc = await resolveWeatherLocation({}, deps);
-  ok('an existing install is not asked after the update', counts.prompts === 0,
-     `asked ${counts.prompts}x`);
-  ok('it keeps the coordinates it already had', loc.lat === 10.78 && loc.city === 'Thu Duc');
-  await resolveWeatherLocation({}, deps);
-  ok('the migration happens once (then reads the new key)', counts.legacyReads === 1,
-     `read legacy ${counts.legacyReads}x`);
-}
-
-{
-  const { deps, counts } = device({ legacy: { lat: 10.78, lng: 106.7 }, city: 'Thu Duc' });
-  const loc = await resolveWeatherLocation({}, deps);
-  ok('a legacy entry without a city gets one by lookup, not by prompt',
-     counts.prompts === 0 && loc.city === 'Thu Duc');
-}
-
-{
-  const { deps, counts } = device({ position: GALLUP, legacy: { city: 'broken' } });
-  await resolveWeatherLocation({}, deps);
-  ok('a legacy entry with no coordinates is ignored (treated as first run)', counts.prompts === 1);
 }
 
 // ── Tapping the weather is the one other time it asks
@@ -200,7 +173,7 @@ function device(opts: {
      !widget.includes('navigator.geolocation'),
      'all location requests must go through resolveWeatherLocation');
 
-  const effect = /useEffect\(\(\) => \{([\s\S]*?)\}, \[refresh\]\);/.exec(widget);
+  const effect = /useEffect\(\(\) => \{([\s\S]*?)\}, \[\]\);/.exec(widget);
   ok('the launch/visibility effect is found', !!effect);
   ok('launching or returning to the app never passes locate',
      !!effect && !effect[1].includes('locate'),

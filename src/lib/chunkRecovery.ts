@@ -31,8 +31,7 @@ const RELOAD_KEY = 'logos_chunk_reload_v1';
  * false positive turns a genuine crash into a reload.
  */
 export function isStaleChunkError(err: unknown): boolean {
-  const e = err as { name?: string; message?: string } | undefined;
-  const text = `${e?.name ?? ''} ${e?.message ?? ''} ${String(err ?? '')}`;
+  const text = err instanceof Error ? `${err.name} ${err.message}` : JSON.stringify(err);
   return /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|chunkloaderror|loading chunk \S+ failed|dynamically imported module/i
     .test(text);
 }

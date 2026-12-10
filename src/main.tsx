@@ -1,10 +1,8 @@
-import React, { StrictMode } from 'react';
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import "@fontsource-variable/inter";
 import App from './App.tsx';
 import './index.css';
-import { AppContextProvider } from './state/AppContext';
-import { UiContextProvider } from './state/UiContext';
 import { registerSW } from 'virtual:pwa-register';
 import { logDiagnostic, getDeviceInfo } from './lib/diagnostics';
 import { setPendingUpdate } from './lib/appUpdate';
@@ -17,7 +15,8 @@ window.addEventListener('error', (e) => {
   logDiagnostic('window-error', 'error', e.message, { filename: e.filename, lineno: e.lineno });
 });
 window.addEventListener('unhandledrejection', (e) => {
-  logDiagnostic('unhandled-rejection', 'error', String(e.reason?.message || e.reason), e.reason);
+  const reason: unknown = e.reason;
+  logDiagnostic('unhandled-rejection', 'error', reason instanceof Error ? reason.message : String(reason), reason);
 });
 
 // Vite fires this when a dynamic import's preload fails — which after a deploy
@@ -55,7 +54,7 @@ const updateSW = registerSW({
   onRegisteredSW(_swUrl, registration) {
     logDiagnostic('service-worker', 'info', 'Registered');
     if (!registration) return;
-    const checkForUpdate = () => registration.update().catch(() => {});
+    const checkForUpdate = () => { registration.update().catch(() => undefined); };
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') checkForUpdate();
     });
@@ -75,14 +74,10 @@ const updateSW = registerSW({
   }
 });
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <ErrorBoundary label="App">
-      <AppContextProvider>
-        <UiContextProvider>
-          <App />
-        </UiContextProvider>
-      </AppContextProvider>
+      <App />
     </ErrorBoundary>
   </StrictMode>
 );
