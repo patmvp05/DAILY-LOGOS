@@ -77,5 +77,15 @@ const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8'
   ok('App.tsx reports the busy state', /setBusy\(busy\)/.test(app) && /overlay !== null \|\| confirm !== null/.test(app));
 }
 
+// ── Settings: the manual way to update. A cleanup dropped it once (Dec 2026).
+{
+  ok('Settings has the "Force app refresh" button',
+     /forceRefresh\(\)/.test(read('../src/components/modals/SettingsModal.tsx')));
+  const lib = read('../src/lib/appUpdate.ts');
+  ok('it asks the site before deleting the saved app', lib.indexOf("fetch('/reset.html'") > 0 &&
+     lib.indexOf("fetch('/reset.html'") < lib.indexOf('unregister()'),
+     'offline, an app without its saved files does not open');
+}
+
 if (failed) process.exit(1);
 console.log('App update deferral: all green.');

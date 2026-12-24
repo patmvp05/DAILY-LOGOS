@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Bug, Check, Download, LogOut, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
+import { Bug, Check, Download, LogOut, RefreshCw, RotateCcw, Trash2, type LucideIcon } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { BIBLE_VERSIONS, resolveBibleVersion } from '../../constants';
 import { login, logout, useAuth } from '../../hooks/useAuth';
+import { forceRefresh } from '../../lib/appUpdate';
 import { MAX_DEVOTIONAL_URL_LENGTH } from '../../lib/devotionalSync';
 import { getDiagnosticReport } from '../../lib/diagnostics';
 import { exportJournalsAsMarkdown } from '../../lib/export';
@@ -131,6 +132,25 @@ async function copyDiagnostics() {
   }
 }
 
+function RefreshButton() {
+  const [busy, setBusy] = useState(false);
+  const refresh = () => {
+    setBusy(true);
+    forceRefresh().catch(() => {
+      setBusy(false);
+      showToast('Could not reach the app’s site. Check your connection and try again.', 'error');
+    });
+  };
+  return (
+    <div>
+      <button type="button" onClick={refresh} disabled={busy} className="btn w-full">
+        <RefreshCw size={20} className={cn(busy && 'animate-spin')} /> {busy ? 'Refreshing…' : 'Force app refresh'}
+      </button>
+      <p className="text-[15px] font-medium text-[var(--text-secondary)] mt-2 mb-4">Gets the newest version. Your reading progress and settings are kept.</p>
+    </div>
+  );
+}
+
 const askReset = () => {
   askConfirm({
     title: 'Reset Progress',
@@ -160,9 +180,10 @@ function General() {
           className="field"
         />
       </Section>
-      <Section label="Account">
+      <Section label="Account"><Account /></Section>
+      <Section label="App">
         <div className="space-y-2.5">
-          <Account />
+          <RefreshButton />
           <RowButton label="Copy diagnostic report" Icon={Bug} onClick={() => { void copyDiagnostics(); }} />
           <RowButton label="Reset progress" Icon={RotateCcw} danger onClick={askReset} />
         </div>

@@ -25,3 +25,19 @@ export function setBusy(value: boolean): void {
 }
 
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', tryApply);
+
+/**
+ * Settings' "Force app refresh": drop the saved app files and load the newest
+ * version. Progress, settings and saved chapters live elsewhere (localStorage,
+ * IndexedDB) and are kept. Rejects, touching nothing, when the site can't be
+ * reached: without its saved files the app would not open offline.
+ */
+export async function forceRefresh(): Promise<void> {
+  // reset.html is never saved by the service worker, so this really asks the site.
+  const site = await fetch('/reset.html', { cache: 'no-store' });
+  if (!site.ok) throw new Error(`Site answered ${site.status}`);
+  const workers = await navigator.serviceWorker.getRegistrations();
+  await Promise.all(workers.map((w) => w.unregister()));
+  await Promise.all((await caches.keys()).map((k) => caches.delete(k)));
+  window.location.reload();
+}

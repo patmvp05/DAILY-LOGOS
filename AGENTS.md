@@ -270,6 +270,10 @@
   source files (`src/`, `index.html`, `package.json`, `vite.config.ts`) rather than
   `git rev-parse --short HEAD`, so morning devotional refreshes under `public/devotionals/`
   don't alter `index.html` or trigger an app update prompt.
+- **Settings → App → "Force app refresh" stays** (`forceRefresh` in `src/lib/appUpdate.ts`). Patrick
+  uses it to get an update at once. It asks the site first (offline it changes nothing), then drops
+  the service worker and its caches and reloads; progress, settings and saved chapters are kept.
+  The Dec 2026 rewrite deleted it by mistake; `test-app-update.mts` now checks it is there.
 - **Launch stability & single auth/sync state:**
   - `useAuth()` (`src/hooks/useAuth.ts`) is one module-level `onAuthStateChanged` subscription
     returning `{kind: 'loading' | 'signedOut' | 'signedIn'}`; it stays `loading` until Firebase
