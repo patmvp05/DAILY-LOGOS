@@ -138,3 +138,7 @@ export function progressToSave(local: Progress[], cloud: Progress[]): Progress[]
     return !other || !sameProgress(resolveProgress(p, other), other);
   });
 }
+
+/** "Resume at chapter 9" (book choosers) for a book left partway, else its length. */
+export const openNote = (chapters: number, resumeAt: number | undefined) =>
+  resumeAt && resumeAt > 1 ? `Resume at chapter ${resumeAt}` : `${chapters} chapters`;

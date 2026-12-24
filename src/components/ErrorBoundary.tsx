@@ -44,21 +44,21 @@ export class ErrorBoundary extends React.Component<Props, { error: Error | null 
     const stale = isStaleChunkError(error);
     return (
       <div className={this.props.banner
-        ? 'fixed bottom-0 inset-x-0 z-[900] px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex items-center gap-4 bg-[var(--bg-primary)] border-t border-[var(--border-color)] shadow-2xl'
+        ? 'fixed bottom-0 inset-x-0 z-[900] px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex items-center gap-4 bg-[var(--bg-secondary)] shadow-2xl'
         : 'min-h-[60vh] flex flex-col items-center justify-center text-center px-8 gap-4'}
       >
         <div className="min-w-0 space-y-1">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--text-primary)]">
+          <p className="display d-section">
             {stale ? 'A new version is ready' : 'Something went wrong'}
           </p>
-          <p className="text-sm text-[var(--text-secondary)] max-w-sm leading-snug">
+          <p className="text-[16px] text-[var(--text-secondary)] max-w-sm leading-snug">
             {stale
               ? 'This tab is running an older build and could not load the rest of it. Reloading picks up the current version.'
               : 'That part of the app stopped unexpectedly. Your reading progress is saved.'}
           </p>
         </div>
-        <button onClick={retry} className="min-h-[48px] px-6 shrink-0 font-bold uppercase tracking-widest text-[11px] flex items-center justify-center gap-2 rounded-[18px] bg-[var(--text-primary)] text-[var(--bg-primary)] shadow-sm hover:opacity-90 active:scale-[0.98] transition-all">
-          <RefreshCw size={15} /> Reload
+        <button onClick={retry} className="btn shrink-0">
+          <RefreshCw size={18} /> Reload
         </button>
       </div>
     );

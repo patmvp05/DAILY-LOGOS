@@ -1,6 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import "@fontsource-variable/inter";
+import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/sofia-sans";
+import "@fontsource-variable/sofia-sans-extra-condensed";
+import "@fontsource-variable/source-serif-4";
 import App from './App.tsx';
 import './index.css';
 import { registerSW } from 'virtual:pwa-register';

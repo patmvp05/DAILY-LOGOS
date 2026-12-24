@@ -1,22 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Pencil, Sun, type LucideIcon } from 'lucide-react';
 import { fetchWeather, getCachedWeather, resolveWeatherLocation, setManualLocation, type SavedLocation, type WeatherSnapshot } from '../lib/weather';
-import { cn } from '../lib/utils';
 import { showToast } from '../state/ui';
 
 /** Returning to the app within this window reuses the forecast already shown. */
 const FRESH_MS = 30 * 60 * 1000;
 
 /** WMO weather codes, by the highest code each icon covers. */
-const ICONS: [number, LucideIcon, string][] = [
-  [1, Sun, 'text-amber-500'], [2, CloudSun, 'text-amber-500'], [3, Cloud, 'text-sky-400'], [48, CloudFog, 'text-slate-400'],
-  [67, CloudRain, 'text-blue-500'], [77, CloudSnow, 'text-indigo-300'], [82, CloudRain, 'text-blue-500'],
-  [86, CloudSnow, 'text-indigo-300'], [99, CloudLightning, 'text-violet-500'],
+const ICONS: [number, LucideIcon][] = [
+  [1, Sun], [2, CloudSun], [3, Cloud], [48, CloudFog], [67, CloudRain], [77, CloudSnow], [82, CloudRain], [86, CloudSnow], [99, CloudLightning],
 ];
 
 function WeatherIcon({ code }: { code: number }) {
-  const [, Icon, color] = ICONS.find(([max]) => code <= max) ?? ICONS[0];
-  return <Icon className={cn('shrink-0', color)} size={28} />;
+  const [, Icon] = ICONS.find(([max]) => code <= max) ?? ICONS[0];
+  return <Icon className="shrink-0" size={22} />;
 }
 
 /** Launch and visibility loads pass nothing: the saved location, never a prompt. */
@@ -43,8 +40,8 @@ function CityEditor({ city, onPick }: { city: string; onPick: (q: string) => voi
     return (
       <>
         {city}
-        <button type="button" onClick={() => { setDraft(city); }} className="p-0.5 hover:text-brand transition-colors" aria-label="Change city">
-          <Pencil size={8} />
+        <button type="button" onClick={() => { setDraft(city); }} className="p-1.5" aria-label="Change city">
+          <Pencil size={13} />
         </button>
       </>
     );
@@ -98,33 +95,16 @@ export default function WeatherWidget() {
 
   if (!weather) return null;
   return (
-    // min-w-0 + truncation: on a narrow phone the weather gives way, never the logo or buttons.
-    <div className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-1.5 transition-all hover:bg-[var(--bg-secondary)] rounded-xl ml-1 sm:ml-4 min-w-0">
-      <button type="button" onClick={updateLocation} aria-label="Update weather to my current location" title="Update weather to my current location"
-        className="relative shrink-0 active:scale-95 transition-transform">
+    <div className="flex items-center gap-3 min-w-0">
+      <button type="button" onClick={updateLocation} aria-label={`${weather.tempF} degrees, ${weather.conditionLabel} in ${weather.city}. Update to my current location`} title="Update weather to my current location"
+        className="relative shrink-0 flex items-center gap-1.5 min-h-[44px] text-[16px] font-bold tabular-nums active:scale-95 transition-transform">
         <WeatherIcon code={weather.conditionCode} />
-        {busy && <span className="absolute -top-1 -right-1 w-1.5 h-1.5 bg-brand rounded-full dot-pulse" />}
+        {weather.tempF}°F
+        {busy && <span className="absolute top-1 -right-2 w-1.5 h-1.5 bg-accent rounded-full dot-pulse" />}
       </button>
-      <div className="hidden lg:flex flex-col leading-tight">
-        <div className="flex items-baseline gap-2">
-          <span className="text-base font-bold tracking-tighter text-[var(--text-primary)]">{weather.tempF}°F</span>
-          <span className="text-[11px] uppercase font-bold tracking-widest opacity-60 flex items-center gap-1 text-[var(--text-secondary)]">
-            <CityEditor city={weather.city} onPick={pickCity} />
-          </span>
-        </div>
-        <span className="text-[11px] font-bold tracking-tight opacity-70 text-[var(--text-secondary)]">
-          {weather.highF}°F / {weather.lowF}°F · {weather.conditionLabel}
-        </span>
-      </div>
-      {/* On a phone there's no pencil, so the whole reading is the tap target. */}
-      <button type="button" onClick={updateLocation} aria-label="Update weather to my current location"
-        className="flex lg:hidden flex-col leading-tight text-left min-w-0 overflow-hidden">
-        <span className="flex items-baseline gap-1 min-w-0">
-          <span className="text-sm font-bold tracking-tighter text-[var(--text-primary)] shrink-0">{weather.tempF}°F</span>
-          <span className="text-[9px] uppercase font-bold tracking-tight opacity-60 truncate max-w-[50px] text-[var(--text-secondary)]">{weather.city}</span>
-        </span>
-        <span className="text-[11px] font-bold tracking-tight opacity-70 text-[var(--text-secondary)] truncate">{weather.conditionLabel}</span>
-      </button>
+      <span className="hidden lg:flex items-center gap-1.5 text-[15px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
+        {weather.conditionLabel}, {weather.highF}° / {weather.lowF}°, <CityEditor city={weather.city} onPick={pickCity} />
+      </span>
     </div>
   );
 }

@@ -35,7 +35,7 @@ const toSettings = (s: Partial<Settings>): Settings => ({
   startDate: s.startDate ?? '',
   theme: toTheme(s.theme),
   bibleVersion: s.bibleVersion ?? DEFAULT_BIBLE_VERSION,
-  typography: s.typography === 'editorial' ? 'editorial' : 'default',
+  style: s.style === 'blackout' ? 'blackout' : 'blue',
 });
 
 export function loadState(): AppState {

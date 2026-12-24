@@ -1,68 +1,152 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Inter", sans-serif;
-  --color-brand: #0052FF;
-  --color-brand-hover: #0045D8;
+  --font-sans: var(--type-body);
+  --font-serif: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
+  /* Fills (buttons, bars) and what sits on them; `accent` is the same idea as text. */
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-accent: var(--accent);
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ── The two looks ───────────────────────────────────────────────────────────
+   Settings picks a style (data-style on <html>) and light/dark (the .dark
+   class): four sets of colours. Components never name a colour; they name a
+   surface (.sf-card, .sf-hot …) or a token below. */
 @layer base {
-  :root {
-    --bg-primary: #FFFFFF;
-    --bg-secondary: #F4F5F8;
-    --bg-tertiary: #EBEBEB;
-    --text-primary: #0A0B0D;
-    --text-secondary: #5C6168;
-    --border-color: #EAECEF;
-    --nav-bg: rgba(255, 255, 255, 0.85);
+  /* Named as well as :root, so Settings can show one look inside the other. */
+  :root,
+  [data-style="blue"] {
+    --type-body: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+    --type-display: var(--type-body);
+    --display-weight: 850;
+    --display-stretch: 122%;
+    --display-tracking: -0.045em;
+    /* Display sizes: section, card title, screen title, figure, chapter number, proverb number. */
+    --d-section: 21px;
+    --d-book: 30px;
+    --d-title: 32px;
+    --d-figure: 62px;
+    --d-num: 88px;
+    --d-hero: 104px;
+    /* How wide the display face runs, for .fit below: per letter and per digit, in em. */
+    --char-em: 0.77;
+    --digit-em: 0.74;
+    --num-max: 27cqw;
+    --hero-max: 31cqw;
+    --r-card: 28px;
+    --r-tile: 20px;
+    --r-btn: 999px;
+    --r-round: 999px;
 
-    /* Legacy "audible"-palette aliases. These tokens are referenced ~37 times
-       across the modals/onboarding but were never defined, so those card
-       backgrounds, borders and text colors silently fell back to
-       transparent/inherited. Alias them onto the active theme tokens; because
-       var() resolves lazily at use time, a single definition here adapts to
-       dark mode automatically (the referenced tokens are overridden in .dark). */
-    --audible-card: var(--bg-primary);
-    --audible-nav: var(--bg-primary);
-    --audible-text-primary: var(--text-primary);
-    --audible-text-secondary: var(--text-secondary);
-    --audible-border: var(--border-color);
-
-    --sat: env(safe-area-inset-top, 0px);
-    --sar: env(safe-area-inset-right, 0px);
-    --sab: env(safe-area-inset-bottom, 0px);
-    --sal: env(safe-area-inset-left, 0px);
+    --bg-primary: #ffffff;
+    --bg-secondary: #e3ecff;
+    --bg-tertiary: #bcd0ff;
+    --text-primary: #07102b;
+    --text-secondary: #40507a;
+    --border-color: #c9d8fb;
+    --brand: #0052ff;
+    --on-brand: #ffffff;
+    --accent: #0052ff;
+    --bar: #0052ff;
+    --quiet-round: #ffffff;
+    --hot: #0052ff;
+    --hot-ink: #ffffff;
+    --hot-mut: #d9e5ff;
+    --hot-track: #3d7bff;
+    --hot-fill: #ffffff;
+    --hot-round: #0043d1;
+    --danger: #c81e1e;
   }
 
   .dark {
     --bg-primary: #000000;
-    --bg-secondary: #121315;
-    --bg-tertiary: #1E1F22;
-    --text-primary: #FFFFFF;
-    --text-secondary: #8B909A;
-    --border-color: #2D313A;
-    --nav-bg: rgba(0, 0, 0, 0.85);
+    --bg-secondary: #101a3a;
+    --bg-tertiary: #2a3866;
+    --text-primary: #ffffff;
+    --text-secondary: #a9b8e0;
+    --border-color: #2a3866;
+    --accent: #7da6ff;
+    --bar: #5c93ff;
+    --quiet-round: #2a3866;
+    --danger: #ff7b7b;
+  }
+
+  [data-style="blackout"] {
+    --type-body: "Sofia Sans Variable", ui-sans-serif, system-ui, sans-serif;
+    --type-display: "Sofia Sans Extra Condensed Variable", Impact, sans-serif;
+    --display-weight: 900;
+    --display-stretch: 100%;
+    --display-tracking: -0.015em;
+    --d-section: 32px;
+    --d-book: 52px;
+    --d-title: 52px;
+    --d-figure: 96px;
+    --d-num: 124px;
+    --d-hero: 168px;
+    --char-em: 0.42;
+    --digit-em: 0.45;
+    --num-max: 40cqw;
+    --hero-max: 52cqw;
+    --r-card: 14px;
+    --r-tile: 10px;
+    --r-btn: 12px;
+    --r-round: 10px;
+
+    --bg-secondary: #eff0f2;
+    --bg-tertiary: #cfd1d5;
+    --text-primary: #0b0b0c;
+    --text-secondary: #54575d;
+    --border-color: #d9dbdf;
+    --brand: #0b0b0c;
+    --on-brand: #d7ff3e;
+    --accent: #0b0b0c;
+    --bar: #0b0b0c;
+    --quiet-round: #ffffff;
+    --hot: #0b0b0c;
+    --hot-mut: #b9bcc2;
+    --hot-track: #3a3c41;
+    --hot-fill: #d7ff3e;
+    --hot-round: #2c2e32;
+  }
+
+  [data-style="blackout"].dark {
+    --bg-secondary: #1a1b1e;
+    --bg-tertiary: #3a3c41;
+    --text-primary: #ffffff;
+    --text-secondary: #a8acb3;
+    --border-color: #33353a;
+    --brand: #d7ff3e;
+    --on-brand: #000000;
+    --accent: #d7ff3e;
+    --bar: #d7ff3e;
+    --quiet-round: #3a3c41;
+    --hot: #d7ff3e;
+    --hot-ink: #000000;
+    --hot-mut: #2d3508;
+    --hot-track: #aecf2e;
+    --hot-fill: #000000;
+    --hot-round: #bfe436;
+  }
+
+  /* Before the app's code runs, a dark phone gets a dark page instead of a white flash. */
+  @media (prefers-color-scheme: dark) {
+    html:not(.light, .dark) { background: #000; }
   }
 
   body {
-    @apply font-sans bg-[var(--bg-primary)] text-[var(--text-primary)] antialiased transition-colors duration-300 leading-[1.55];
+    @apply font-sans bg-[var(--bg-primary)] text-[var(--text-primary)] antialiased leading-[1.45];
     min-height: 100dvh;
-    padding: var(--sat) var(--sar) var(--sab) var(--sal);
+    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     overflow-x: hidden;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    @apply tracking-tighter font-semibold;
-  }
-
-  .tabular-nums {
-    font-feature-settings: "tnum";
-  }
+  button, select { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
   .ios-scroll {
     -webkit-overflow-scrolling: touch;
@@ -70,41 +154,156 @@
   }
 }
 
-/* Scrollbar Customization */
-::-webkit-scrollbar {
-  width: 6px;
-}
-
-::-webkit-scrollbar-track {
-  @apply bg-transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--bg-tertiary);
-  border-radius: 9999px;
-}
-
 @layer components {
-  /* Coinbase-inspired components */
-  .cb-card {
-    @apply bg-[var(--bg-secondary)] rounded-[24px] p-6 transition-all;
-  }
-  
-  /* Dashboard cards (Oct 2026): every block on the dashboard uses the reading-
-     part card surface. The page itself is --bg-secondary, so a bare cb-card
-     had no visible edge and those sections looked like loose text. */
-  .dl-card {
-    @apply bg-[var(--bg-secondary)] rounded-[24px] border border-[var(--border-color)] shadow-sm;
+  /* ── Surfaces: a surface sets the colours everything inside it uses. ── */
+  .sf {
+    --s-bg: var(--bg-secondary);
+    --s-ink: var(--text-primary);
+    --s-mut: var(--text-secondary);
+    --s-num: var(--accent);
+    --s-track: var(--bg-tertiary);
+    --s-fill: var(--bar);
+    --s-line: transparent;
+    --plus: var(--brand);
+    --on-plus: var(--on-brand);
+    --minus: var(--quiet-round);
+    --on-minus: var(--text-primary);
+    background: var(--s-bg);
+    color: var(--s-ink);
+    border: 2px solid var(--s-line);
+    border-radius: var(--r-card);
   }
 
-  .dl-card-interactive {
-    @apply bg-[var(--bg-secondary)] rounded-[24px] border border-[var(--border-color)] shadow-sm cursor-pointer transition-all duration-200 hover:border-brand active:scale-[0.98];
+  /* The one to act on next. */
+  .sf-hot {
+    --s-bg: var(--hot);
+    --s-ink: var(--hot-ink);
+    --s-mut: var(--hot-mut);
+    --s-num: var(--hot-fill);
+    --s-track: var(--hot-track);
+    --s-fill: var(--hot-fill);
+    --plus: var(--hot-fill);
+    --on-plus: var(--hot);
+    --minus: var(--hot-round);
+    --on-minus: var(--hot-ink);
   }
 
-  .cb-button-brand {
-    @apply bg-brand text-white rounded-full px-6 py-4 font-semibold text-[17px] flex items-center justify-center transition-all active:scale-[0.98];
+  /* The Today card: the second colour of each look. `plus`/`minus` are its two buttons. */
+  .sf-today {
+    --s-bg: #07102b;
+    --s-ink: #ffffff;
+    --s-mut: #b4c0e0;
+    --s-num: #6e9fff;
+    --s-track: #2a3764;
+    --s-fill: #5c93ff;
+    --plus: #0052ff;
+    --on-plus: #ffffff;
+    --minus: #1d2a54;
+    --on-minus: #ffffff;
+  }
+  .dark .sf-today { --s-bg: var(--bg-secondary); --minus: var(--bg-tertiary); }
+  [data-style="blackout"] .sf-today {
+    --s-bg: #d7ff3e;
+    --s-ink: #0b0b0c;
+    --s-mut: #353d0f;
+    --s-num: #0b0b0c;
+    --s-track: #a9c92f;
+    --s-fill: #0b0b0c;
+    --plus: #0b0b0c;
+    --minus: #ffffff;
+    --on-minus: #0b0b0c;
+  }
+  [data-style="blackout"].dark .sf-today {
+    --s-bg: var(--bg-secondary);
+    --s-ink: #ffffff;
+    --s-mut: var(--text-secondary);
+    --s-num: #d7ff3e;
+    --s-track: var(--bg-tertiary);
+    --s-fill: #d7ff3e;
+    --plus: #ffffff;
+    --on-plus: #000000;
+    --minus: #2c2e32;
+    --on-minus: #ffffff;
   }
 
+  /* Outlined: Resume Reading. */
+  .sf-line { --s-bg: var(--bg-primary); --s-line: var(--brand); }
+  [data-style="blackout"].dark .sf-line {
+    --s-bg: #ffffff;
+    --s-ink: #000000;
+    --s-mut: #4b4e54;
+    --s-line: transparent;
+    --plus: #000000;
+    --on-plus: #d7ff3e;
+  }
+
+  /* Read today: steps back, still usable. */
+  .sf-done { --s-bg: var(--bg-primary); --minus: var(--bg-secondary); --s-line: var(--border-color); --s-ink: #4a5573; --s-num: #6a779a; }
+  .dark .sf-done { --s-ink: #a9b8e0; --s-num: #7787bd; }
+  [data-style="blackout"] .sf-done { --s-ink: #54575d; --s-num: #85888f; }
+  [data-style="blackout"].dark .sf-done { --s-ink: #a8acb3; --s-num: #7b7f86; }
+
+  .sf-mut { color: var(--s-mut); }
+
+  /* ── Lettering ── */
+  .display {
+    font-family: var(--type-display);
+    font-weight: var(--display-weight);
+    font-stretch: var(--display-stretch);
+    letter-spacing: var(--display-tracking);
+    line-height: 1.05;
+  }
+  .d-section { font-size: var(--d-section); }
+  .d-book { font-size: var(--d-book); }
+  .d-title { font-size: var(--d-title); }
+  .d-figure { font-size: var(--d-figure); line-height: 0.76; font-variant-numeric: tabular-nums; }
+
+  /* A name beside a huge number ("2 Chronicles" 36), both shrunk to fit the
+     width there is. --len and --digits are the lengths (see BigTitle.tsx). */
+  .fit {
+    container-type: inline-size;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    width: 100%;
+    text-align: left;
+    white-space: nowrap;
+    /* The figures' line box is taller than their line: without this it covers the control above. */
+    pointer-events: none;
+  }
+  .fit-num {
+    font-size: min(var(--fit-num, var(--d-num)), var(--fit-max, var(--num-max)));
+    line-height: 0.74;
+    color: var(--s-num);
+  }
+  .fit-name {
+    --num: min(var(--fit-num, var(--d-num)), var(--fit-max, var(--num-max)));
+    font-size: min(var(--d-book), calc((100cqw - var(--digits) * var(--digit-em) * var(--num) - 12px) / (var(--len) * var(--char-em))));
+    line-height: 1;
+  }
+  .fit-hero { --fit-num: var(--d-hero); --fit-max: var(--hero-max); }
+
+  /* ── Controls ── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-[52px] px-5 text-[16px] font-bold transition-transform active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none;
+    background: var(--btn, var(--brand));
+    color: var(--on-btn, var(--on-brand));
+    border-radius: var(--r-btn);
+  }
+  .btn-quiet { --btn: var(--bg-secondary); --on-btn: var(--text-primary); }
+  .btn-danger { --btn: #c81e1e; --on-btn: #ffffff; }
+  .btn-plus { --btn: var(--plus); --on-btn: var(--on-plus); }
+  .btn-minus { --btn: var(--minus); --on-btn: var(--on-minus); }
+  .btn-round { @apply shrink-0 p-0; border-radius: var(--r-round); }
+
+  .field {
+    @apply w-full min-h-[56px] px-4 text-[16px] font-semibold outline-none border-2 border-transparent;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border-radius: var(--r-tile);
+  }
+  .field:focus-within { border-color: var(--accent); }
+  .dark .field { color-scheme: dark; }
 }
 
 @keyframes pulse-scale {
@@ -117,24 +316,6 @@
   animation: pulse-scale 2s infinite ease-in-out;
 }
 
-/* ── Editorial typography option ────────────────────────────────────────────
-   A previewable alternative to the default Inter look. The commercial fonts
-   the user requested — Blanco (serif body) and Proxima Nova (sans headings /
-   nav) — are listed FIRST in each stack, so if they're ever licensed (e.g.
-   via an Adobe Fonts kit) they activate automatically with no code change.
-   Until then, the free Google Fonts Source Serif 4 and Montserrat stand in.
-   These rules are intentionally UNLAYERED so they win over Tailwind's
-   @layer base body/heading declarations. Toggled by data-typography on <html>
-   (see App.tsx); absence of the attribute = the untouched original. */
-:root {
-  --font-heading: "Proxima Nova", "Montserrat", ui-sans-serif, system-ui, sans-serif;
-  --font-body: "Blanco", "Source Serif 4", Georgia, "Times New Roman", serif;
-}
-
-html[data-typography="editorial"] body {
-  font-family: var(--font-body);
-}
-
 /* In-app reader: legibility polish for long-form scripture reading. */
 .reader-prose {
   text-rendering: optimizeLegibility;
@@ -142,17 +323,6 @@ html[data-typography="editorial"] body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-html[data-typography="editorial"] h1,
-html[data-typography="editorial"] h2,
-html[data-typography="editorial"] h3,
-html[data-typography="editorial"] h4,
-html[data-typography="editorial"] h5,
-html[data-typography="editorial"] h6,
-html[data-typography="editorial"] nav,
-html[data-typography="editorial"] button,
-html[data-typography="editorial"] input,
-html[data-typography="editorial"] select,
-html[data-typography="editorial"] textarea {
-  font-family: var(--font-heading);
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin, .animate-pulse, .dot-pulse { animation-duration: 3s; }
 }
-

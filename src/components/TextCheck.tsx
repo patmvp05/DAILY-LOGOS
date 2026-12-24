@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { AlertTriangle, RefreshCw, ShieldCheck } from 'lucide-react';
-import { format, isToday } from 'date-fns';
 import { resolveBibleVersion } from '../constants';
 import { describeVerses, type ChapterCheck } from '../lib/chapterCheck';
 import { refetchChapterText } from '../lib/chapterText';
@@ -13,8 +12,8 @@ import { useAppState } from '../state/store';
 // A chapter missing 72 verses once looked normal; these say plainly whether the
 // text on screen (and the chapters preloaded for the next days) passed the check.
 
-const ALERT = 'rounded-2xl border border-red-500/30 bg-red-500/5 text-red-700 dark:text-red-400';
-const RETRY = 'inline-flex items-center gap-2 rounded-full bg-red-600 font-bold uppercase tracking-widest text-white';
+const ALERT = 'rounded-[var(--r-tile)] bg-[#c81e1e] text-white p-4 text-[15px]';
+const RETRY = 'mt-3 min-h-[44px] inline-flex items-center gap-2 px-4 rounded-[var(--r-btn)] bg-white text-[#a31515] text-[15px] font-bold disabled:opacity-60';
 
 /** Under a chapter's title in the reader and the daily proverb. */
 export function TextCheckBadge({ check, onRetry }: { check: ChapterCheck | undefined; onRetry: () => void }) {
@@ -22,24 +21,24 @@ export function TextCheckBadge({ check, onRetry }: { check: ChapterCheck | undef
   if (check.ok) {
     const n = check.footnoted.length;
     return (
-      <p data-testid="text-check-ok" className="-mt-6 mb-8 flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
-        <ShieldCheck size={14} className="text-brand shrink-0" />
+      <p data-testid="text-check-ok" className="mt-1.5 mb-6 flex items-start gap-1.5 text-[15px] font-semibold text-[var(--text-secondary)]">
+        <ShieldCheck size={18} className="text-accent shrink-0 mt-0.5" />
         <span>
           All {check.lastVerse} verses checked
-          {n > 0 && <span className="opacity-70"> · {describeVerses(check.footnoted)} {n === 1 ? 'is a footnote' : 'are footnotes'} in this translation</span>}
+          {n > 0 && <span>. {describeVerses(check.footnoted).replace(/^v/, 'V')} {n === 1 ? 'is a footnote' : 'are footnotes'} in this translation</span>}
         </span>
       </p>
     );
   }
   return (
-    <div role="alert" data-testid="text-check-failed" className={cn(ALERT, '-mt-4 mb-8 p-4 text-[14px]')}>
+    <div role="alert" data-testid="text-check-failed" className={cn(ALERT, 'mt-3 mb-6')}>
       <p className="flex items-center gap-2 font-bold">
         <AlertTriangle size={16} className="shrink-0" />
         This chapter didn't pass the text check
       </p>
       <p className="mt-1 leading-relaxed">{check.problems.join('. ')}.</p>
-      <button type="button" onClick={onRetry} className={cn(RETRY, 'mt-3 px-4 py-2 text-[12px] active:scale-95')}>
-        <RefreshCw size={13} />
+      <button type="button" onClick={onRetry} className={RETRY}>
+        <RefreshCw size={16} />
         Download again
       </button>
     </div>
@@ -63,13 +62,13 @@ export function TextCheckSummary({ proverbChapter }: { proverbChapter: number })
       setFixing(false);
     };
     return (
-      <div role="alert" data-testid="text-check-summary-failed" className={cn(ALERT, 'p-3')}>
-        <p className="flex items-start gap-2 text-[12px] font-semibold">
-          <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+      <div role="alert" data-testid="text-check-summary-failed" className={ALERT}>
+        <p className="flex items-start gap-2 font-semibold">
+          <AlertTriangle size={18} className="mt-0.5 shrink-0" />
           <span>{failed.map((r) => `${r.bookName} ${r.chapter}`).join(', ')} didn't pass the text check.</span>
         </p>
-        <button type="button" onClick={() => { void fix(); }} disabled={fixing} className={cn(RETRY, 'mt-2 px-3 py-1.5 text-[11px] disabled:opacity-60')}>
-          <RefreshCw size={12} className={cn(fixing && 'animate-spin')} />
+        <button type="button" onClick={() => { void fix(); }} disabled={fixing} className={RETRY}>
+          <RefreshCw size={16} className={cn(fixing && 'animate-spin')} />
           {fixing ? 'Downloading…' : 'Download again'}
         </button>
       </div>
@@ -77,21 +76,10 @@ export function TextCheckSummary({ proverbChapter }: { proverbChapter: number })
   }
 
   const checked = rows.filter((r) => r.entry).length;
-  const latest = Math.max(...rows.map((r) => r.entry?.at ?? 0));
-  const done = checked === rows.length;
   return (
-    <div data-testid="text-check-summary" className="flex items-start gap-2">
-      <ShieldCheck size={15} className={cn('mt-0.5 shrink-0', done ? 'text-brand' : 'text-[var(--text-secondary)]')} />
-      <div className="min-w-0">
-        <p className="text-[12px] font-semibold text-[var(--text-primary)]">
-          {done ? `All ${rows.length}` : `${checked} of ${rows.length}`} preloaded chapters checked
-        </p>
-        <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-          {done
-            ? `Every verse present · ${isToday(latest) ? 'Today' : format(latest, 'MMM d')} at ${format(latest, 'h:mm a')}`
-            : 'The rest are checked as they download'}
-        </p>
-      </div>
-    </div>
+    <p data-testid="text-check-summary" className="flex items-center gap-2 text-[15px] font-semibold sf-mut">
+      <ShieldCheck size={18} className="shrink-0" />
+      {checked === rows.length ? `All ${checked} saved chapters checked` : `${checked} of ${rows.length} chapters checked, saving the rest`}
+    </p>
   );
 }

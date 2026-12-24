@@ -21,7 +21,10 @@
     "test:bible": "tsx scripts/test-chapter-check.mts && tsx scripts/test-bible-integrity.mts && python3 scripts/test-biblegateway-parser.py && python3 scripts/test-insight-refresh.py"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/sofia-sans": "^5.3.1",
+    "@fontsource-variable/sofia-sans-extra-condensed": "^5.3.1",
+    "@fontsource-variable/source-serif-4": "^5.3.2",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "firebase": "^12.12.1",

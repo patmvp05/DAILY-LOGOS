@@ -22,7 +22,7 @@ export default function ProverbModal() {
   const finish = useTapGuard(() => { logProverb(chapter); closeOverlay(); });
 
   return (
-    <ReaderWindow testId="proverb-modal" close="done" title={`Proverbs ${chapter}`} subtitle={format(new Date(), 'EEEE, MMMM do')} onClose={closeOverlay}>
+    <ReaderWindow testId="proverb-modal" close="done" title="Proverbs" chapter={chapter} subtitle={format(new Date(), 'EEEE, MMMM d')} onClose={closeOverlay}>
       <Scroller onScroll={(el) => { if (load.kind === 'ready' && atScrollEnd(el)) logProverb(chapter); }}>
         <Loaded load={load} what={`Proverbs ${chapter}`} onRetry={reloadProverb}>
           {(p) => (
@@ -36,9 +36,9 @@ export default function ProverbModal() {
               />
               <button
                 onClick={finish}
-                className="mt-10 w-full p-4 font-bold uppercase tracking-widest text-[12px] flex items-center justify-center gap-2 rounded-[16px] bg-[var(--text-primary)] text-[var(--bg-primary)] shadow-sm hover:opacity-90 active:scale-[0.98] transition-all"
+                className="btn w-full mt-6 text-[18px]"
               >
-                <Check size={16} />
+                <Check size={20} strokeWidth={2.8} />
                 Done reading
               </button>
             </>

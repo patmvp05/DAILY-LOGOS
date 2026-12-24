@@ -133,7 +133,7 @@ export function logDevotional(name: string): void {
   commit({ addHistory: [{ ...entry, readTime: undefined }] });
 }
 
-/** Theme and start date sync; the Bible version and typography stay on this device. */
+/** Theme and start date sync; the Bible version and style stay on this device. */
 export function updateSettings(patch: Partial<Settings>): void {
   send({ type: 'settings', patch });
   const synced = patch.theme !== undefined || patch.startDate !== undefined;

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
@@ -19,7 +19,7 @@ const AppModals = React.lazy(() => import('./components/AppModals'));
 
 const Spinner = () => (
   <div className="min-h-[60vh] flex items-center justify-center">
-    <div className="w-8 h-8 border-4 border-brand border-t-transparent rounded-full animate-spin" />
+    <div className="w-8 h-8 border-4 border-accent border-t-transparent rounded-full animate-spin" />
   </div>
 );
 
@@ -37,12 +37,13 @@ export default function App() {
   const busy = overlay !== null || confirm !== null;
   useEffect(() => { setBusy(busy); }, [busy]);
 
-  useEffect(() => {
+  // Layout effect: the first paint already has the right look.
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', dark);
     root.classList.toggle('light', !dark);
-    root.setAttribute('data-typography', state.settings.typography);
-  }, [dark, state.settings.typography]);
+    root.dataset.style = state.settings.style;
+  }, [dark, state.settings.style]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeOverlay(); };
@@ -55,7 +56,7 @@ export default function App() {
   const needsOnboarding = settled && !state.settings.startDate;
 
   return (
-    <div className="min-h-[100dvh] bg-[var(--bg-secondary)] text-[var(--text-primary)]">
+    <div className="min-h-[100dvh] bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <Navbar />
       <main className="pt-20 pb-20">
         {needsOnboarding ? (

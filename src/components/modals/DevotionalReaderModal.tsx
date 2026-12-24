@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Sparkles } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { format, parse, isValid } from 'date-fns';
 import { getDevotional, type DevotionalContent } from '../../lib/devotionalContent';
 import { getDevotionalAuthor, getLocalMonthDay } from '../../lib/devotionalCatalog';
@@ -9,7 +9,7 @@ import { logDevotional } from '../../state/store';
 import { closeOverlay } from '../../state/ui';
 import { Loaded, ReaderWindow, Scroller } from './ReaderModal';
 
-const LONG_DATE = 'EEEE, MMMM do';
+const LONG_DATE = 'EEEE, MMMM d';
 
 /**
  * The devotional's own 'MM-dd', at its most recent real occurrence: this year,
@@ -23,7 +23,7 @@ function devotionalDate(monthDay: string): string {
     if (isValid(d) && d.getTime() <= now.getTime()) return format(d, LONG_DATE);
   }
   const leap = parse(monthDay, 'MM-dd', new Date(2024, 0, 1));
-  return isValid(leap) ? format(leap, 'MMMM do') : format(now, LONG_DATE);
+  return isValid(leap) ? format(leap, 'MMMM d') : format(now, LONG_DATE);
 }
 
 /** My Utmost and Insight have real titles; Morning & Evening and Streams only repeat the date. */
@@ -36,36 +36,31 @@ function Reading({ data, author, onDone }: { data: DevotionalContent; author: st
   const done = useTapGuard(onDone);
   return (
     <>
-      <p className={`text-[11px] font-bold uppercase tracking-widest text-brand flex items-center gap-2 ${showTitle ? 'mb-2' : 'mb-8'}`}>
-        <Sparkles size={12} />
-        {author}
-      </p>
-      {showTitle && (
-        <h2 className="font-serif text-[28px] sm:text-[32px] font-semibold tracking-tight leading-tight text-[var(--text-primary)] mb-8">{title}</h2>
-      )}
+      {showTitle && <h3 className="display d-section text-balance mb-2">{title}</h3>}
+      <p className="text-[16px] font-bold text-[var(--text-secondary)] mb-7">{author}</p>
       {data.entries.map((entry, i) => (
-        <div key={i} className={i > 0 ? 'mt-12 pt-12 border-t border-[var(--border-color)]' : ''}>
+        <div key={i} className={i > 0 ? 'mt-10 pt-9 border-t-2 border-[var(--border-color)]' : ''}>
           {entry.period && (
-            <p className="text-[11px] font-bold uppercase tracking-widest text-brand mb-6">{entry.period === 'morning' ? 'Morning' : 'Evening'}</p>
+            <p className="display d-section mb-4">{entry.period === 'morning' ? 'Morning' : 'Evening'}</p>
           )}
           {entry.scripture && (
-            <blockquote className="border-l-4 border-brand pl-5 mb-8">
-              <p className="font-serif italic text-[19px] sm:text-[20px] leading-[1.7] text-[var(--text-primary)]">&ldquo;{entry.scripture}&rdquo;</p>
-              {entry.reference && <cite className="block mt-2 text-sm font-bold text-brand not-italic">— {entry.reference}</cite>}
+            <blockquote className="sf p-5 mb-7">
+              <p className="font-serif text-[20px] leading-[1.55]">&ldquo;{entry.scripture}&rdquo;</p>
+              {entry.reference && <cite className="block mt-3 text-[16px] font-bold not-italic sf-mut">{entry.reference}</cite>}
             </blockquote>
           )}
-          <div className="reader-prose font-serif text-[19px] sm:text-[20px] leading-[1.9] text-[var(--text-primary)]">
-            {entry.body.map((paragraph, j) => <p key={j} className="mb-[1.1em]">{paragraph}</p>)}
+          <div className="reader-prose font-serif text-[20px] sm:text-[21px] leading-[1.65]">
+            {entry.body.map((paragraph, j) => <p key={j} className="mb-[0.85em]">{paragraph}</p>)}
           </div>
         </div>
       ))}
       {/* At the end of the reading, not a permanent bar: the header ✓ already closes. */}
       <button
         onClick={done}
-        className="w-full mt-8 min-h-[52px] font-bold uppercase tracking-widest text-[12px] transition-all flex items-center justify-center gap-2 bg-[var(--text-primary)] text-[var(--bg-primary)] rounded-[18px] shadow-sm hover:opacity-90 active:scale-[0.98]"
+        className="btn w-full mt-6 text-[18px]"
       >
-        Done Reading
-        <Check size={16} />
+        <Check size={20} strokeWidth={2.8} />
+        Done reading
       </button>
     </>
   );

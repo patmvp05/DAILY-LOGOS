@@ -32,7 +32,7 @@ const count = (src: string, re: RegExp) => (src.match(re) ?? []).length;
  * (the reader's window is in ReaderModal.tsx), the verse-copy sheet and the
  * confirm dialog (which stands in front of Reset Progress).
  */
-const SHARED_FRAMES = ['<ReaderWindow', '<SidePanel'];
+const SHARED_FRAMES = ['<ReaderWindow', '<SidePanel', '<Sheet'];
 const OVERLAYS: string[] = [
   ...readdirSync(new URL('../src/components/modals/', import.meta.url)).filter((f) => f.endsWith('.tsx')).sort()
     .map((f) => `../src/components/modals/${f}`),

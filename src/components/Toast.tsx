@@ -4,9 +4,9 @@ import { AlertCircle, Check, Info } from 'lucide-react';
 import { clearToast, useUi, type Toast as ToastState } from '../state/ui';
 
 const TONE: Record<ToastState['tone'], { className: string; icon: ReactNode }> = {
-  success: { className: 'bg-zinc-900/90 dark:bg-white/90 border-zinc-800 dark:border-white/20 text-white dark:text-black', icon: <Check className="w-5 h-5 text-brand" /> },
-  info: { className: 'bg-blue-600/90 border-blue-500/20 text-white', icon: <Info className="w-5 h-5" /> },
-  error: { className: 'bg-red-600/90 border-red-500/20 text-white', icon: <AlertCircle className="w-5 h-5" /> },
+  success: { className: 'bg-brand text-on-brand', icon: <Check size={22} strokeWidth={3} /> },
+  info: { className: 'bg-[var(--text-primary)] text-[var(--bg-primary)]', icon: <Info size={22} /> },
+  error: { className: 'bg-[#c81e1e] text-white', icon: <AlertCircle size={22} /> },
 };
 
 export function Toast() {
@@ -26,10 +26,10 @@ export function Toast() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-            className={`flex items-center gap-3 p-4 rounded-2xl border shadow-2xl backdrop-blur-xl ${TONE[toast.tone].className}`}
+            className={`flex items-center gap-3 p-4 rounded-[var(--r-tile)] shadow-2xl ${TONE[toast.tone].className}`}
           >
             <div className="shrink-0">{TONE[toast.tone].icon}</div>
-            <p className="text-xs sm:text-sm font-bold tracking-tight">{toast.message}</p>
+            <p className="text-[16px] font-bold leading-snug">{toast.message}</p>
           </motion.div>
         </div>
       )}

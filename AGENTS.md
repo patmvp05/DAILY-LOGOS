@@ -148,7 +148,7 @@
   local midnight — correct regardless of timezone). Schema: `{slug,date,title,entries:[{period?,
   scripture?,reference?,body:[…paragraphs]}],author,source}`. Fetched via
   `src/lib/devotionalContent.ts` (memory + IndexedDB cache, `devotional_v1_…`, `?b=`
-  cache-bust, 02-29→02-28 fallback), hook `useDevotional.ts`, rendered by
+  cache-bust, 02-29→02-28 fallback), rendered by
   `DevotionalReaderModal.tsx`. Prefetches yesterday/today/tomorrow on load/online
   (`useBackgroundWork.ts`). Scroll-to-bottom or close logs a once-per-day read (`logDevotional`,
   `categoryId:'devotional'`, `chapter:0` — counts toward streak, not plan progress).
@@ -374,15 +374,28 @@
   the grant every time it closes — so it prompted on nearly every open. Do not add an age
   limit or a launch/visibility-time geolocation call back; `scripts/test-weather-location.mts`
   fails if you do.
-- **The dashboard is all cards, and its phone order is set with `order-*`** (`src/components/Dashboard.tsx`,
-  cards in `src/components/DashboardCards.tsx`, Oct 2026). Every block uses the `.dl-card` surface
-  (the reading-part card look: border + soft shadow), because the page itself is `--bg-secondary`
-  and a bare `cb-card` had no visible edge. Below `lg` the page is one column: today's proverb
-  (`order-1`, always first because it doubles as the date, Proverbs 30 on the 30th; it turns into a
-  slim "Read today" row once `proverbReadToday`), the Today card (`order-2`: day number, parts read
+- **Two looks, picked in Settings → Theme (Dec 2026).** "Full blue" (default) and "Blackout", each
+  with a light and a dark side: `settings.style` (`'blue' | 'blackout'`, device-local like
+  `bibleVersion`, never synced: the Firestore rules allow no such key) becomes `data-style` on
+  `<html>`, next to the `.dark`/`.light` class. ALL colours, corner sizes and lettering live in
+  `src/index.css` as tokens; a component names a surface (`.sf`, plus `.sf-hot` for the one to act on
+  next, `.sf-today`, `.sf-line`, `.sf-done`) and `.btn`/`.field`/`.display`, never a colour or a
+  style, so a third look is one more block of tokens. The Settings previews nest `data-style`, which
+  is why the tokens are also declared on `[data-style="blue"]`. A surface's own variables are
+  `--s-*`; `bg-brand`/`text-on-brand` are fills, `text-accent` is the readable text version.
+  Labels are sentence case: no small tracked capitals. Bible and devotional text is always Source
+  Serif 4. Fonts are bundled (`@fontsource-variable/*`, Latin files precached), so nothing is loaded
+  from Google. This replaced the "Typography" setting.
+- **A book name beside a huge chapter number is `BigTitle`** (`.fit` in `index.css`): both sizes come
+  from the card's width and the name's length, so "1 Corinthians 16" fits a 320px phone. If a
+  display font or its spacing changes, re-measure `--char-em`/`--digit-em` against every book.
+- **The dashboard's phone order is set with `order-*`** (`src/components/Dashboard.tsx`,
+  cards in `src/components/DashboardCards.tsx`). Below `lg` the page is one column: today's proverb
+  (`order-1`, always first because it doubles as the date, Proverbs 30 on the 30th; it stays full
+  size and says "Read today" once read), the Today card (`order-2`: day number, parts read
   today, streak with the last 7 days, minutes read today, whole-Bible progress, the text check,
-  Full Plan and the 24-hour sprint; it replaced the summary strip, Today's Reading, Plan Status
-  and the sprint card), Resume Reading (`order-3`), the reading parts (`order-4`), finished parts
+  Full Plan and the 24-hour sprint), Resume Reading (`order-3`), the reading parts (`order-4`: the
+  first unread one is `.sf-hot`, parts read today are `.sf-done` and sort last), finished parts
   as one slim row each (`order-5`; tapping opens the part's Full Plan), then the devotionals last
   (`order-6`, with a check on any read today). On desktop the left column holds the proverb,
   Today, Resume and devotionals, the right column the parts. The two column wrappers are

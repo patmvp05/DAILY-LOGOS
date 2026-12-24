@@ -1,5 +1,6 @@
 export type Theme = 'light' | 'dark' | 'system';
-export type Typography = 'default' | 'editorial';
+/** The app's look; each has a light and a dark side (see src/index.css). */
+export type Style = 'blue' | 'blackout';
 
 /** Reading position in one part of the plan (Firestore `users/{uid}/progress/{categoryId}`). */
 export interface Progress {
@@ -19,7 +20,7 @@ export interface Settings {
   /** Device-local. */
   bibleVersion: string;
   /** Device-local. */
-  typography: Typography;
+  style: Style;
 }
 
 export interface HistoryEntry {

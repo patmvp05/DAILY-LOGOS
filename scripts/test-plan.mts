@@ -118,7 +118,7 @@ const entry = (categoryId: string, bookName: string, chapter: number, localDate:
 // ── Reducer ─────────────────────────────────────────────────────────
 const base: AppState = {
   progress: freshProgress(), history: [], proverbJournals: [], customDevotionals: [], scriptureSprints: [],
-  completedBooks: done(), settings: { startDate: '2026-01-01', theme: 'system', bibleVersion: 'web', typography: 'default' },
+  completedBooks: done(), settings: { startDate: '2026-01-01', theme: 'system', bibleVersion: 'web', style: 'blue' },
 };
 {
   const h1 = entry('law', 'Genesis', 1, '2026-01-01', 1);

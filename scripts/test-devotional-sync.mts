@@ -38,7 +38,7 @@ const seed = (local: Devotional[], cloud: Devotional[], first: boolean) => {
 };
 
 const stateWith = (list: Devotional[]): AppState => ({
-  progress: [], settings: { startDate: '2026-01-01', theme: 'system', bibleVersion: 'web', typography: 'default' },
+  progress: [], settings: { startDate: '2026-01-01', theme: 'system', bibleVersion: 'web', style: 'blue' },
   history: [], proverbJournals: [], customDevotionals: list, scriptureSprints: [], completedBooks: new Set(),
 });
 

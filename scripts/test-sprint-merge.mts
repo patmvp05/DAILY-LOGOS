@@ -81,7 +81,7 @@ ok('clear deletes the day for all devices', !(await getDoc(ref(deviceB))).exists
   const { reducer } = await import('../src/state/reducer');
   type AppState = import('../src/types').AppState;
   const blank = (): AppState => ({
-    progress: [], settings: { theme: 'system', startDate: '', bibleVersion: 'web', typography: 'default' }, history: [],
+    progress: [], settings: { theme: 'system', startDate: '', bibleVersion: 'web', style: 'blue' }, history: [],
     proverbJournals: [], customDevotionals: [], scriptureSprints: [],
     completedBooks: new Set<string>(),
   });
